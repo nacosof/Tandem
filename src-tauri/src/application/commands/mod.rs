@@ -13,8 +13,8 @@ pub use capture::capture_memory;
 pub use chats::{create_chat, delete_chat, get_chat_messages, list_chats};
 pub use graph::memory_graph;
 pub use memory::{
-    add_memory, attach_memory_files, delete_memory, get_memory, list_memory, list_memory_files,
-    read_stored_file, rename_memory, update_memory_body,
+    add_memory, attach_memory_files, delete_memory, delete_memory_file, get_memory, list_memory,
+    list_memory_files, move_memory_file, read_stored_file, rename_memory, update_memory_body,
 };
 pub use providers::{
     clear_provider, get_active_provider, list_provider_models, list_providers, save_provider,

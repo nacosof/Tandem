@@ -138,6 +138,48 @@ pub fn update_memory_body(
 }
 
 #[tauri::command]
+pub fn delete_memory_file(state: State<'_, AppState>, file_id: String) -> Result<(), String> {
+    let attachments_dir = state.paths.attachments_dir();
+    let conn = state.db.lock().map_err(|e| e.to_string())?;
+    let rel = sqlite::delete_file(&conn, &file_id)
+        .map_err(|e| e.to_string())?
+        .ok_or_else(|| "Файл не найден.".to_string())?;
+    drop(conn);
+    let _ = storage::remove_file_bytes(&attachments_dir, &rel);
+    Ok(())
+}
+
+#[tauri::command]
+pub fn move_memory_file(
+    state: State<'_, AppState>,
+    file_id: String,
+    memory_id: String,
+) -> Result<(), String> {
+    let conn = state.db.lock().map_err(|e| e.to_string())?;
+    if sqlite::get_file(&conn, &file_id)
+        .map_err(|e| e.to_string())?
+        .is_none()
+    {
+        return Err("Файл не найден.".into());
+    }
+    if sqlite::get_item(&conn, &memory_id)
+        .map_err(|e| e.to_string())?
+        .is_none()
+    {
+        return Err("Запись не найдена.".into());
+    }
+    let existing = sqlite::list_files_for_memory(&conn, &memory_id).map_err(|e| e.to_string())?;
+    if existing.iter().any(|file| file.id == file_id) {
+        return Ok(());
+    }
+    if existing.len() >= 40 {
+        return Err("В записи слишком много файлов.".into());
+    }
+    sqlite::set_file_memory_id(&conn, &file_id, &memory_id).map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+#[tauri::command]
 pub fn attach_memory_files(
     state: State<'_, AppState>,
     memory_id: String,

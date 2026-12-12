@@ -41,6 +41,14 @@ export function attachMemoryFiles(memoryId: string, attachments: ChatAttachment[
   });
 }
 
+export function deleteMemoryFile(fileId: string) {
+  return invoke<void>("delete_memory_file", { fileId });
+}
+
+export function moveMemoryFile(fileId: string, memoryId: string) {
+  return invoke<void>("move_memory_file", { fileId, memoryId });
+}
+
 export function listMemoryFiles(memoryId: string) {
   return invoke<StoredFileDto[]>("list_memory_files", { memoryId });
 }

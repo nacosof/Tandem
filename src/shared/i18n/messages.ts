@@ -99,6 +99,26 @@ export type MessageKey =
   | "memory.note"
   | "memory.noteHint"
   | "memory.openFile"
+  | "memory.removeFile"
+  | "memory.confirmDelete"
+  | "memory.confirmDeleteTitle"
+  | "memory.confirmRemoveFile"
+  | "memory.confirmRemoveFileTitle"
+  | "memory.confirmRemoveSelected"
+  | "memory.confirmRemoveSelectedTitle"
+  | "memory.confirmAction"
+  | "memory.cancel"
+  | "memory.addText"
+  | "memory.attachHere"
+  | "memory.select"
+  | "memory.deselect"
+  | "memory.selectedCount"
+  | "memory.clearSelection"
+  | "memory.deleteSelected"
+  | "memory.forwardFile"
+  | "memory.forwardPick"
+  | "memory.forwardEmpty"
+  | "memory.forwardBack"
   | "kind.idea"
   | "kind.chat"
   | "kind.doc"
@@ -218,6 +238,26 @@ const ru: Record<MessageKey, string> = {
   "memory.note": "Заметка",
   "memory.noteHint": "Текст, ссылки, мысли…",
   "memory.openFile": "Открыть",
+  "memory.removeFile": "Удалить",
+  "memory.confirmDelete": "Папка и всё содержимое исчезнут без восстановления.",
+  "memory.confirmDeleteTitle": "Удалить папку?",
+  "memory.confirmRemoveFile": "Файл будет удалён из этой записи.",
+  "memory.confirmRemoveFileTitle": "Удалить файл?",
+  "memory.confirmRemoveSelected": "Выбранные объекты будут удалены из этой записи.",
+  "memory.confirmRemoveSelectedTitle": "Удалить выбранное?",
+  "memory.confirmAction": "Удалить",
+  "memory.cancel": "Отмена",
+  "memory.addText": "Добавить текст",
+  "memory.attachHere": "Прикрепить",
+  "memory.select": "Выделить",
+  "memory.deselect": "Снять выделение",
+  "memory.selectedCount": "Выделено объектов: {count}",
+  "memory.clearSelection": "Снять выделение",
+  "memory.deleteSelected": "Удалить выбранные",
+  "memory.forwardFile": "Переслать",
+  "memory.forwardPick": "Куда переслать",
+  "memory.forwardEmpty": "Нет других папок",
+  "memory.forwardBack": "Назад",
   "kind.idea": "Идея",
   "kind.chat": "Переписка",
   "kind.doc": "Документ",
@@ -338,6 +378,26 @@ const en: Record<MessageKey, string> = {
   "memory.note": "Note",
   "memory.noteHint": "Text, links, thoughts…",
   "memory.openFile": "Open",
+  "memory.removeFile": "Delete",
+  "memory.confirmDelete": "The folder and all its contents will be removed.",
+  "memory.confirmDeleteTitle": "Delete folder?",
+  "memory.confirmRemoveFile": "The file will be removed from this entry.",
+  "memory.confirmRemoveFileTitle": "Delete file?",
+  "memory.confirmRemoveSelected": "Selected items will be removed from this entry.",
+  "memory.confirmRemoveSelectedTitle": "Delete selected?",
+  "memory.confirmAction": "Delete",
+  "memory.cancel": "Cancel",
+  "memory.addText": "Add text",
+  "memory.attachHere": "Attach",
+  "memory.select": "Select",
+  "memory.deselect": "Deselect",
+  "memory.selectedCount": "Selected: {count}",
+  "memory.clearSelection": "Clear selection",
+  "memory.deleteSelected": "Delete selected",
+  "memory.forwardFile": "Forward",
+  "memory.forwardPick": "Forward to",
+  "memory.forwardEmpty": "No other folders",
+  "memory.forwardBack": "Back",
   "kind.idea": "Idea",
   "kind.chat": "Chat",
   "kind.doc": "Document",

@@ -135,6 +135,15 @@ pub fn delete_files_for_memory(
     Ok(rel_paths)
 }
 
+pub fn delete_file(conn: &Connection, file_id: &str) -> Result<Option<String>, rusqlite::Error> {
+    let file = get_file(conn, file_id)?;
+    let Some(file) = file else {
+        return Ok(None);
+    };
+    conn.execute("DELETE FROM stored_files WHERE id = ?1", params![file_id])?;
+    Ok(Some(file.rel_path))
+}
+
 fn map_file(row: &rusqlite::Row<'_>) -> Result<StoredFile, rusqlite::Error> {
     Ok(StoredFile {
         id: row.get(0)?,

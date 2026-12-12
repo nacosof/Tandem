@@ -3,9 +3,10 @@ import { useSearchParams } from "react-router-dom";
 import {
   attachMemoryFiles,
   deleteMemory,
+  deleteMemoryFile,
   listMemory,
   listMemoryFiles,
-  readStoredFile,
+  moveMemoryFile,
   renameMemory,
   updateMemoryBody,
   type StoredFileDto,
@@ -14,8 +15,8 @@ import { notifyMemoryChanged } from "../../shared/api/memoryEvents";
 import type { MemoryItem } from "../../shared/api/types";
 import type { MessageKey } from "../../shared/i18n/messages";
 import { useT } from "../../shared/i18n/useT";
-import { IconDelete } from "../../shared/ui/IconDelete";
-import { IconFile, IconFolder, IconPaperclip } from "../../shared/ui/icons";
+import { ConfirmDialog } from "../../shared/ui/ConfirmDialog";
+import { IconFolder, IconTrash } from "../../shared/ui/icons";
 import { ALL_KINDS } from "../ask/graphSettings";
 import {
   collectFromFileList,
@@ -24,6 +25,15 @@ import {
   toChatAttachments,
 } from "../ask/attachments";
 import { useCaptureModal } from "../capture/CaptureModalContext";
+import { prefetchMedia } from "./mediaCache";
+import { NoteCanvas, type DropPoint } from "./NoteCanvas";
+import {
+  insertFilesIntoBody,
+  normalizeNoteBody,
+  removeFileFromBody,
+  removeNodesFromBody,
+  sanitizeNoteBody,
+} from "./noteBlocks";
 import { PhotoLightbox } from "./PhotoLightbox";
 
 function fileKind(file: StoredFileDto) {
@@ -31,111 +41,6 @@ function fileKind(file: StoredFileDto) {
   if (file.kind === "video" || file.mime.startsWith("video/")) return "video";
   if (file.kind === "audio" || file.mime.startsWith("audio/")) return "audio";
   return "file";
-}
-
-function formatSize(bytes: number) {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
-
-function cleanBody(body: string) {
-  return body
-    .split(/\n\n+/)
-    .map((part) => part.trim())
-    .filter(
-      (part) =>
-        part &&
-        !/^\[(photo|image|video|audio|file|folder):\s*.+\]$/i.test(part),
-    )
-    .join("\n\n");
-}
-
-function FileCard({
-  file,
-  onOpen,
-}: {
-  file: StoredFileDto;
-  onOpen: () => void;
-}) {
-  const t = useT();
-  const kind = fileKind(file);
-  const [src, setSrc] = useState<string | null>(null);
-
-  useEffect(() => {
-    let alive = true;
-    let objectUrl: string | null = null;
-    if (kind !== "image" && kind !== "video" && kind !== "audio") {
-      setSrc(null);
-      return;
-    }
-    readStoredFile(file.id)
-      .then((content) => {
-        if (!alive) return;
-        const binary = atob(content.data);
-        const bytes = new Uint8Array(binary.length);
-        for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
-        objectUrl = URL.createObjectURL(new Blob([bytes], { type: content.mime }));
-        setSrc(objectUrl);
-      })
-      .catch(() => {
-        if (alive) setSrc(null);
-      });
-    return () => {
-      alive = false;
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
-    };
-  }, [file.id, file.mime, kind]);
-
-  if (kind === "image") {
-    return (
-      <li className="memory-file-thumb">
-        <button type="button" className="memory-file-card is-image is-clickable" onClick={onOpen}>
-          {src ? <img src={src} alt="" /> : <div className="memory-file-skel" />}
-        </button>
-      </li>
-    );
-  }
-
-  if (kind === "video") {
-    return (
-      <li className="memory-file-thumb is-wide">
-        <button type="button" className="memory-file-card is-media is-clickable" onClick={onOpen}>
-          {src ? <video src={src} muted preload="metadata" /> : <div className="memory-file-skel" />}
-          <span>{file.name}</span>
-        </button>
-      </li>
-    );
-  }
-
-  if (kind === "audio") {
-    return (
-      <li className="memory-file-meta">
-        <button type="button" className="memory-file-card is-row is-clickable" onClick={onOpen}>
-          <IconFile />
-          <span className="memory-file-meta-text">
-            <strong>{file.name}</strong>
-            <em>{formatSize(file.sizeBytes)}</em>
-          </span>
-        </button>
-        {src ? <audio src={src} controls className="memory-audio" /> : null}
-      </li>
-    );
-  }
-
-  return (
-    <li className="memory-file-meta">
-      <button type="button" className="memory-file-card is-row is-clickable" onClick={onOpen}>
-        <IconFile />
-        <span className="memory-file-meta-text">
-          <strong>{file.name}</strong>
-          <em>
-            {formatSize(file.sizeBytes)} · {t("memory.openFile")}
-          </em>
-        </span>
-      </button>
-    </li>
-  );
 }
 
 export function MemoryPage() {
@@ -152,7 +57,34 @@ export function MemoryPage() {
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [titleDraft, setTitleDraft] = useState("");
   const [bodyDraft, setBodyDraft] = useState("");
+  const bodyDraftRef = useRef("");
+  const filesRef = useRef<StoredFileDto[]>([]);
+  const attachingRef = useRef(false);
+  const [bodySourceId, setBodySourceId] = useState<string | null>(null);
+  const [filesReady, setFilesReady] = useState(false);
+  const [canvasRev, setCanvasRev] = useState(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const addFilesRef = useRef<(list: FileList | File[] | null) => Promise<void>>(async () => {});
+  const dropPointRef = useRef<DropPoint | null>(null);
+  const quietSaveTimerRef = useRef<number | null>(null);
+  const quietSavingRef = useRef(false);
+  const quietDirtyRef = useRef(false);
+
+  function writeBodyDraft(value: string) {
+    bodyDraftRef.current = value;
+    setBodyDraft(value);
+  }
+
+  function writeFiles(next: StoredFileDto[]) {
+    filesRef.current = next;
+    setFiles(next);
+  }
+  const [confirm, setConfirm] = useState<
+    | { kind: "folder"; id: string }
+    | { kind: "file"; id: string }
+    | { kind: "files"; ids: string[] }
+    | null
+  >(null);
 
   const filters = useMemo(
     () =>
@@ -199,10 +131,11 @@ export function MemoryPage() {
 
   useEffect(() => {
     if (!selectedId) {
-      setFiles([]);
+      writeFiles([]);
+      setFilesReady(false);
       setLightboxIndex(null);
       setTitleDraft("");
-      setBodyDraft("");
+      writeBodyDraft("");
       return;
     }
     if (params.get("id") !== selectedId) {
@@ -212,9 +145,29 @@ export function MemoryPage() {
         return next;
       }, { replace: true });
     }
+    setFilesReady(false);
+    let cancelled = false;
     listMemoryFiles(selectedId)
-      .then(setFiles)
-      .catch(() => setFiles([]));
+      .then((list) => {
+        if (cancelled) return;
+        writeFiles(list);
+        setFilesReady(true);
+        prefetchMedia(list.map((file) => file.id));
+        writeBodyDraft(
+          normalizeNoteBody(
+            sanitizeNoteBody(bodyDraftRef.current),
+            list.map((file) => file.id),
+          ),
+        );
+      })
+      .catch(() => {
+        if (cancelled) return;
+        writeFiles([]);
+        setFilesReady(true);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [selectedId]);
 
   const visible = useMemo(() => {
@@ -229,15 +182,44 @@ export function MemoryPage() {
   }, [items, query]);
 
   const selected = items.find((item) => item.id === selectedId) ?? null;
+  const selectedBodyId = selected?.id ?? null;
+
+  if (selectedBodyId !== bodySourceId) {
+    setBodySourceId(selectedBodyId);
+    dropPointRef.current = null;
+    filesRef.current = [];
+    setFiles([]);
+    setFilesReady(false);
+    setTitleDraft(selected?.title ?? "");
+    const nextBody = selected ? sanitizeNoteBody(selected.body) : "";
+    bodyDraftRef.current = nextBody;
+    setBodyDraft(nextBody);
+  }
+
   const mediaFiles = useMemo(
-    () => files.filter((file) => ["image", "video", "audio", "file"].includes(fileKind(file))),
+    () =>
+      files.filter((file) => {
+        const kind = fileKind(file);
+        return kind === "image" || kind === "video";
+      }),
     [files],
   );
 
   useEffect(() => {
-    setTitleDraft(selected?.title ?? "");
-    setBodyDraft(selected ? cleanBody(selected.body) : "");
-  }, [selected?.id, selected?.title, selected?.body]);
+    prefetchMedia(mediaFiles.map((file) => file.id));
+  }, [mediaFiles]);
+
+  useEffect(() => {
+    if (!selected) return;
+    setTitleDraft(selected.title);
+  }, [selected?.id, selected?.title]);
+
+  useEffect(() => {
+    if (!selected) return;
+    const next = sanitizeNoteBody(selected.body);
+    if (next === bodyDraftRef.current) return;
+    writeBodyDraft(next);
+  }, [selected?.body]);
 
   async function onDelete(id: string) {
     if (busyId) return;
@@ -245,6 +227,7 @@ export function MemoryPage() {
     setError(null);
     try {
       await deleteMemory(id);
+      setConfirm(null);
       bumpMemory();
       notifyMemoryChanged();
       await reload();
@@ -280,38 +263,98 @@ export function MemoryPage() {
     }
   }
 
-  async function commitBody() {
-    if (!selected || busyId) return;
-    const next = bodyDraft;
-    const current = cleanBody(selected.body);
-    if (next === current) return;
-    setBusyId(selected.id);
-    setError(null);
+  async function commitBody(options?: { quiet?: boolean }) {
+    if (!selected) return;
+    const quiet = Boolean(options?.quiet);
+    if (!quiet && busyId) return;
+    if (quiet && quietSavingRef.current) {
+      quietDirtyRef.current = true;
+      return;
+    }
+    const fileIds = filesRef.current.map((file) => file.id);
+    const next = normalizeNoteBody(sanitizeNoteBody(bodyDraftRef.current), fileIds);
+    const current = normalizeNoteBody(sanitizeNoteBody(selected.body), fileIds);
+    if (next === current) {
+      quietDirtyRef.current = false;
+      return;
+    }
+    if (quiet) quietSavingRef.current = true;
+    else {
+      setBusyId(selected.id);
+      setError(null);
+    }
     try {
       const updated = await updateMemoryBody(selected.id, next);
       setItems((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
-      setBodyDraft(cleanBody(updated.body));
-      bumpMemory(updated.id);
-      notifyMemoryChanged();
+      writeBodyDraft(normalizeNoteBody(sanitizeNoteBody(updated.body), fileIds));
+      if (!quiet) {
+        bumpMemory(updated.id);
+        notifyMemoryChanged();
+      }
     } catch (err) {
-      setBodyDraft(current);
-      setError(err instanceof Error ? err.message : String(err));
+      if (!quiet) {
+        writeBodyDraft(current);
+        setError(err instanceof Error ? err.message : String(err));
+      }
     } finally {
-      setBusyId(null);
+      if (quiet) {
+        quietSavingRef.current = false;
+        if (quietDirtyRef.current) {
+          quietDirtyRef.current = false;
+          scheduleQuietCommit();
+        }
+      } else setBusyId(null);
     }
   }
 
-  async function onAddFiles(list: FileList | null) {
-    if (!selected || busyId || !list || list.length === 0) return;
+  function scheduleQuietCommit() {
+    if (quietSaveTimerRef.current != null) window.clearTimeout(quietSaveTimerRef.current);
+    quietSaveTimerRef.current = window.setTimeout(() => {
+      quietSaveTimerRef.current = null;
+      void commitBody({ quiet: true });
+    }, 320);
+  }
+
+  useEffect(() => {
+    return () => {
+      if (quietSaveTimerRef.current != null) window.clearTimeout(quietSaveTimerRef.current);
+    };
+  }, []);
+
+  async function onAddFiles(list: FileList | File[] | null) {
+    if (!selected || attachingRef.current || !list || list.length === 0) return;
+    attachingRef.current = true;
     setBusyId(selected.id);
     setError(null);
     let pending: PendingAttachment[] = [];
     try {
-      pending = await collectFromFileList(list, files.length);
+      const currentFiles = filesRef.current;
+      pending = await collectFromFileList(list, currentFiles.length);
       if (pending.length === 0) return;
-      await attachMemoryFiles(selected.id, toChatAttachments(pending));
+      const attached = await attachMemoryFiles(selected.id, toChatAttachments(pending));
       const nextFiles = await listMemoryFiles(selected.id);
-      setFiles(nextFiles);
+      const addedIds =
+        attached.length > 0
+          ? attached.map((file) => file.id)
+          : nextFiles
+              .filter((file) => !currentFiles.some((old) => old.id === file.id))
+              .map((file) => file.id);
+      const nextBody = normalizeNoteBody(
+        insertFilesIntoBody(
+          sanitizeNoteBody(bodyDraftRef.current),
+          addedIds,
+          dropPointRef.current,
+        ),
+        nextFiles.map((file) => file.id),
+      );
+      dropPointRef.current = null;
+      writeFiles(nextFiles);
+      setFilesReady(true);
+      writeBodyDraft(nextBody);
+      await updateMemoryBody(selected.id, nextBody);
+      setItems((prev) =>
+        prev.map((item) => (item.id === selected.id ? { ...item, body: nextBody } : item)),
+      );
       bumpMemory(selected.id);
       notifyMemoryChanged();
     } catch (err) {
@@ -322,8 +365,123 @@ export function MemoryPage() {
       else setError(raw);
     } finally {
       revokeAll(pending);
+      attachingRef.current = false;
       setBusyId(null);
       if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  }
+
+  addFilesRef.current = onAddFiles;
+
+  useEffect(() => {
+    if (!selectedId) return;
+    function onWindowPaste(event: ClipboardEvent) {
+      const fromFiles = Array.from(event.clipboardData?.files ?? []);
+      const fromItems: File[] = [];
+      for (const item of Array.from(event.clipboardData?.items ?? [])) {
+        if (item.kind !== "file") continue;
+        const file = item.getAsFile();
+        if (file) fromItems.push(file);
+      }
+      const list = fromFiles.length > 0 ? fromFiles : fromItems;
+      if (list.length === 0) return;
+      event.preventDefault();
+      void addFilesRef.current(list);
+    }
+    window.addEventListener("paste", onWindowPaste);
+    return () => window.removeEventListener("paste", onWindowPaste);
+  }, [selectedId]);
+
+  async function onRemoveFile(fileId: string) {
+    if (!selected || busyId) return;
+    setBusyId(selected.id);
+    setError(null);
+    try {
+      await deleteMemoryFile(fileId);
+      const nextFiles = await listMemoryFiles(selected.id);
+      const nextBody = normalizeNoteBody(
+        removeFileFromBody(sanitizeNoteBody(bodyDraftRef.current), fileId),
+        nextFiles.map((file) => file.id),
+      );
+      writeFiles(nextFiles);
+      setFilesReady(true);
+      writeBodyDraft(nextBody);
+      await updateMemoryBody(selected.id, nextBody);
+      setItems((prev) =>
+        prev.map((item) => (item.id === selected.id ? { ...item, body: nextBody } : item)),
+      );
+      setLightboxIndex(null);
+      setConfirm(null);
+      bumpMemory(selected.id);
+      notifyMemoryChanged();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function onRemoveFiles(nodeIds: string[]) {
+    if (!selected || busyId || nodeIds.length === 0) return;
+    setBusyId(selected.id);
+    setError(null);
+    try {
+      const fileIds = nodeIds.filter((id) =>
+        filesRef.current.some((file) => file.id === id),
+      );
+      for (const fileId of fileIds) {
+        await deleteMemoryFile(fileId);
+      }
+      const nextFiles = await listMemoryFiles(selected.id);
+      const nextBody = normalizeNoteBody(
+        removeNodesFromBody(sanitizeNoteBody(bodyDraftRef.current), nodeIds),
+        nextFiles.map((file) => file.id),
+      );
+      writeFiles(nextFiles);
+      setFilesReady(true);
+      writeBodyDraft(nextBody);
+      await updateMemoryBody(selected.id, nextBody);
+      setItems((prev) =>
+        prev.map((item) => (item.id === selected.id ? { ...item, body: nextBody } : item)),
+      );
+      setLightboxIndex(null);
+      setConfirm(null);
+      setCanvasRev((value) => value + 1);
+      bumpMemory(selected.id);
+      notifyMemoryChanged();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function onMoveFile(fileId: string, memoryId: string) {
+    if (!selected || busyId || memoryId === selected.id) return;
+    setBusyId(selected.id);
+    setError(null);
+    try {
+      await moveMemoryFile(fileId, memoryId);
+      const nextFiles = await listMemoryFiles(selected.id);
+      const nextBody = normalizeNoteBody(
+        removeFileFromBody(sanitizeNoteBody(bodyDraftRef.current), fileId),
+        nextFiles.map((file) => file.id),
+      );
+      writeFiles(nextFiles);
+      setFilesReady(true);
+      writeBodyDraft(nextBody);
+      await updateMemoryBody(selected.id, nextBody);
+      setItems((prev) =>
+        prev.map((item) => (item.id === selected.id ? { ...item, body: nextBody } : item)),
+      );
+      setLightboxIndex(null);
+      bumpMemory(selected.id);
+      bumpMemory(memoryId);
+      notifyMemoryChanged();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusyId(null);
     }
   }
 
@@ -410,56 +568,48 @@ export function MemoryPage() {
                   />
                   <button
                     type="button"
-                    className="memory-add-btn"
-                    aria-label={t("memory.addFiles")}
-                    title={t("memory.addFiles")}
-                    disabled={busyId === selected.id}
-                    onClick={() => fileInputRef.current?.click()}
-                  >
-                    <IconPaperclip />
-                  </button>
-                  <IconDelete
-                    className="is-neutral"
+                    className="memory-trash-btn"
                     aria-label={t("memory.delete")}
                     title={t("memory.delete")}
                     disabled={busyId === selected.id}
-                    onClick={() => onDelete(selected.id)}
-                  />
+                    onClick={() => setConfirm({ kind: "folder", id: selected.id })}
+                  >
+                    <IconTrash />
+                  </button>
                 </div>
               </div>
               <div className="memory-main-body">
-                <label className="memory-note">
-                  <span>{t("memory.note")}</span>
-                  <textarea
-                    value={bodyDraft}
-                    placeholder={t("memory.noteHint")}
-                    disabled={busyId === selected.id}
-                    rows={5}
-                    onChange={(event) => setBodyDraft(event.target.value)}
-                    onBlur={() => {
-                      void commitBody();
-                    }}
-                  />
-                </label>
-
-                {files.length > 0 && (
-                  <div className="memory-files">
-                    <ul>
-                      {files.map((file) => {
-                        const mediaIndex = mediaFiles.findIndex((item) => item.id === file.id);
-                        return (
-                          <FileCard
-                            key={file.id}
-                            file={file}
-                            onOpen={() => {
-                              if (mediaIndex >= 0) setLightboxIndex(mediaIndex);
-                            }}
-                          />
-                        );
-                      })}
-                    </ul>
-                  </div>
-                )}
+                <NoteCanvas
+                  key={`${selected.id}:${canvasRev}`}
+                  entryId={selected.id}
+                  text={bodyDraft}
+                  files={files}
+                  filesReady={filesReady}
+                  folders={items.map((item) => ({ id: item.id, title: item.title }))}
+                  disabled={busyId === selected.id}
+                  onTextChange={writeBodyDraft}
+                  onTextCommit={() => {
+                    void commitBody();
+                  }}
+                  onLayoutCommit={scheduleQuietCommit}
+                  onAttachAt={(point) => {
+                    dropPointRef.current = point;
+                    fileInputRef.current?.click();
+                  }}
+                  onOpenFile={(fileId) => {
+                    const mediaIndex = mediaFiles.findIndex((item) => item.id === fileId);
+                    if (mediaIndex >= 0) setLightboxIndex(mediaIndex);
+                  }}
+                  onRemoveFile={(fileId) => {
+                    setConfirm({ kind: "file", id: fileId });
+                  }}
+                  onRemoveFiles={(ids) => {
+                    setConfirm({ kind: "files", ids });
+                  }}
+                  onMoveFile={(fileId, memoryId) => {
+                    void onMoveFile(fileId, memoryId);
+                  }}
+                />
               </div>
             </>
           ) : (
@@ -478,6 +628,38 @@ export function MemoryPage() {
           onIndexChange={setLightboxIndex}
         />
       )}
+
+      <ConfirmDialog
+        open={confirm != null}
+        title={
+          confirm?.kind === "folder"
+            ? t("memory.confirmDeleteTitle")
+            : confirm?.kind === "files"
+              ? t("memory.confirmRemoveSelectedTitle")
+              : t("memory.confirmRemoveFileTitle")
+        }
+        message={
+          confirm?.kind === "folder"
+            ? t("memory.confirmDelete")
+            : confirm?.kind === "files"
+              ? t("memory.confirmRemoveSelected")
+              : t("memory.confirmRemoveFile")
+        }
+        confirmLabel={t("memory.confirmAction")}
+        cancelLabel={t("memory.cancel")}
+        danger
+        busy={busyId != null}
+        onCancel={() => {
+          if (busyId) return;
+          setConfirm(null);
+        }}
+        onConfirm={() => {
+          if (!confirm) return;
+          if (confirm.kind === "folder") void onDelete(confirm.id);
+          else if (confirm.kind === "files") void onRemoveFiles(confirm.ids);
+          else void onRemoveFile(confirm.id);
+        }}
+      />
     </section>
   );
 }
