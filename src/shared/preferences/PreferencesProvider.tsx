@@ -2,11 +2,22 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
-import { applyPreferences, loadPreferences, savePreferences } from "./storage";
+import { getSettings, setPreferences } from "../api/settings";
+import {
+  applyPreferences,
+  hasChosenLocale,
+  isLocale,
+  isTheme,
+  loadPreferences,
+  parsePreferences,
+  savePreferences,
+} from "./storage";
 import type { Locale, Preferences, ThemeId } from "./types";
 
 type PreferencesContextValue = Preferences & {
@@ -19,23 +30,66 @@ const PreferencesContext = createContext<PreferencesContextValue | null>(null);
 const initial = loadPreferences();
 applyPreferences(initial);
 
+async function persistPreferences(prefs: Preferences, localeChosen = hasChosenLocale()) {
+  savePreferences(prefs, localeChosen);
+  applyPreferences(prefs);
+  try {
+    await setPreferences({
+      locale: prefs.locale,
+      theme: prefs.theme,
+      localeChosen,
+    });
+  } catch {
+    // Local cache still keeps the last choice if the database write fails.
+  }
+}
+
 export function PreferencesProvider({ children }: { children: ReactNode }) {
   const [prefs, setPrefs] = useState<Preferences>(initial);
+  const prefsRef = useRef(prefs);
+  const dirtyRef = useRef(false);
+  prefsRef.current = prefs;
+
+  useEffect(() => {
+    let cancelled = false;
+
+    getSettings()
+      .then((settings) => {
+        if (cancelled || dirtyRef.current) return;
+
+        const localeChosen = settings.localeChosen === true || hasChosenLocale();
+        const storedLocale = localeChosen && isLocale(settings.locale) ? settings.locale : null;
+        const storedTheme = isTheme(settings.theme) ? settings.theme : null;
+
+        const next = parsePreferences({
+          locale: storedLocale ?? prefsRef.current.locale,
+          theme: storedTheme ?? prefsRef.current.theme,
+          localeChosen,
+        });
+        setPrefs(next);
+        void persistPreferences(next, localeChosen);
+      })
+      .catch(() => undefined);
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const setLocale = useCallback((locale: Locale) => {
+    dirtyRef.current = true;
     setPrefs((prev) => {
       const next = { ...prev, locale };
-      savePreferences(next);
-      applyPreferences(next);
+      void persistPreferences(next, true);
       return next;
     });
   }, []);
 
   const setTheme = useCallback((theme: ThemeId) => {
+    dirtyRef.current = true;
     setPrefs((prev) => {
       const next = { ...prev, theme };
-      savePreferences(next);
-      applyPreferences(next);
+      void persistPreferences(next);
       return next;
     });
   }, []);

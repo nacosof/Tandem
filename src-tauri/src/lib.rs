@@ -8,8 +8,8 @@ use application::commands::{
     create_chat, delete_chat, delete_memory, delete_memory_file, get_active_provider,
     get_chat_messages, get_memory, get_settings, list_chats, list_memory, list_memory_files,
     list_provider_models, list_providers, memory_graph, move_memory_file, prepare_chat_attachments,
-    read_stored_file, rename_memory, save_provider, set_active_provider, set_model, test_provider,
-    update_memory_body,
+    read_stored_file, rename_memory, save_provider, set_active_provider, set_model, set_preferences,
+    test_provider, update_memory_body,
 };
 use infrastructure::storage::{migrate_legacy_db, AppPaths};
 use state::AppState;
@@ -33,6 +33,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             get_settings,
             set_model,
+            set_preferences,
             list_memory,
             add_memory,
             capture_memory,

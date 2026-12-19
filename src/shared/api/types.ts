@@ -48,4 +48,7 @@ export type StoredChatMessage = {
 
 export type AppSettings = {
   model: string;
+  locale: string | null;
+  theme: string | null;
+  localeChosen: boolean;
 };

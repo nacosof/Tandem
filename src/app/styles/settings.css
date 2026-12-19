@@ -102,7 +102,7 @@
   display: grid;
   gap: 10px;
   margin-bottom: 28px;
-  max-width: 640px;
+  max-width: 760px;
 }
 
 .appearance-section h2 {
@@ -146,7 +146,7 @@
 
 .theme-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 240px));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
   margin-top: 6px;
 }
@@ -285,4 +285,23 @@
 
 .theme-swatch.is-mono .theme-swatch-line.is-accent {
   background: #f3f3f3;
+}
+
+.theme-swatch.is-paper {
+  background: #f4f4f4;
+  color: #111111;
+}
+
+.theme-swatch.is-paper .theme-swatch-bar,
+.theme-swatch.is-paper .theme-swatch-rail,
+.theme-swatch.is-paper .theme-swatch-panel {
+  background: #ffffff;
+}
+
+.theme-swatch.is-paper .theme-swatch-line {
+  background: #8a8a8a;
+}
+
+.theme-swatch.is-paper .theme-swatch-line.is-accent {
+  background: #111111;
 }

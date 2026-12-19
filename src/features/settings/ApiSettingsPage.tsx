@@ -60,7 +60,7 @@ export function ApiSettingsPage() {
         baseUrl,
         model,
         enabled: true,
-        setActive: false,
+        setActive: true,
       });
       await reload(selected.meta.id);
       setMessage(t("api.saved"));
@@ -83,7 +83,7 @@ export function ApiSettingsPage() {
         baseUrl,
         model,
         enabled: true,
-        setActive: false,
+        setActive: true,
       });
       const result = await testProvider(selected.meta.id);
       if (result.ok) setMessage(result.message);

@@ -2,8 +2,20 @@ import { useT } from "../../shared/i18n/useT";
 import { usePreferences } from "../../shared/preferences/PreferencesProvider";
 import type { Locale, ThemeId } from "../../shared/preferences/types";
 
-const LOCALES: Locale[] = ["ru", "en"];
-const THEMES: ThemeId[] = ["mono", "laguna"];
+const LOCALES: Locale[] = ["en", "ru"];
+const THEMES: ThemeId[] = ["mono", "paper", "laguna"];
+
+const THEME_COPY: Record<
+  ThemeId,
+  {
+    name: "settings.theme.mono" | "settings.theme.paper" | "settings.theme.laguna";
+    desc: "settings.theme.monoDesc" | "settings.theme.paperDesc" | "settings.theme.lagunaDesc";
+  }
+> = {
+  mono: { name: "settings.theme.mono", desc: "settings.theme.monoDesc" },
+  paper: { name: "settings.theme.paper", desc: "settings.theme.paperDesc" },
+  laguna: { name: "settings.theme.laguna", desc: "settings.theme.lagunaDesc" },
+};
 
 function ThemePreview({ theme }: { theme: ThemeId }) {
   return (
@@ -63,8 +75,8 @@ export function AppearanceSettingsPage() {
             >
               <ThemePreview theme={item} />
               <div className="theme-card-meta">
-                <strong>{t(item === "laguna" ? "settings.theme.laguna" : "settings.theme.mono")}</strong>
-                <span>{t(item === "laguna" ? "settings.theme.lagunaDesc" : "settings.theme.monoDesc")}</span>
+                <strong>{t(THEME_COPY[item].name)}</strong>
+                <span>{t(THEME_COPY[item].desc)}</span>
               </div>
             </button>
           ))}

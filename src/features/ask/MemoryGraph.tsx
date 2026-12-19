@@ -70,6 +70,23 @@ const PALETTES: Record<ThemeId, GraphPalette> = {
     labelInk: "#f5f5f5",
     labelMuted: "#a8a8a8",
   },
+  paper: {
+    kind: {
+      note: "#1a1a1a",
+      chat: "#333333",
+      idea: "#4a4a4a",
+      doc: "#616161",
+      link: "#787878",
+      voice: "#7a7a7a",
+      photo: "#8c8c8c",
+      vault: "#6a6a6a",
+    },
+    core: "#111111",
+    edge: "#222222",
+    labelBg: "#f4f4f4",
+    labelInk: "#111111",
+    labelMuted: "#666666",
+  },
 };
 
 function clamp(value: number, min: number, max: number) {

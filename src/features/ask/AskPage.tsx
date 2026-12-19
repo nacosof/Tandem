@@ -51,7 +51,7 @@ const ACTIVE_CHAT_KEY = "mmc.activeChatId";
 
 export function AskPage() {
   const t = useT();
-  const { openSettings } = useSettingsModal();
+  const { open: settingsOpen, openSettings } = useSettingsModal();
   const [mode, setMode] = useState<Mode>("search");
   const [providers, setProviders] = useState<ProviderStatus[]>([]);
   const [chats, setChats] = useState<ChatSession[]>([]);
@@ -169,7 +169,7 @@ export function AskPage() {
 
   useEffect(() => {
     reloadProviders().catch(() => setProviders([]));
-  }, []);
+  }, [settingsOpen]);
 
   useEffect(() => {
     return () => revokeAll(attachmentsRef.current);

@@ -26,6 +26,8 @@ export type MessageKey =
   | "settings.theme.lagunaDesc"
   | "settings.theme.mono"
   | "settings.theme.monoDesc"
+  | "settings.theme.paper"
+  | "settings.theme.paperDesc"
   | "settings.locale.ru"
   | "settings.locale.en"
   | "api.title"
@@ -165,6 +167,8 @@ const ru: Record<MessageKey, string> = {
   "settings.theme.lagunaDesc": "Тёплый тёмный фон и лагунный акцент",
   "settings.theme.mono": "Mono",
   "settings.theme.monoDesc": "Чёрно-белая графика без оттенков",
+  "settings.theme.paper": "Светлая",
+  "settings.theme.paperDesc": "Чёрно-белая, светлый фон",
   "settings.locale.ru": "Русский",
   "settings.locale.en": "English",
   "api.title": "Добавление API нейросетей",
@@ -305,6 +309,8 @@ const en: Record<MessageKey, string> = {
   "settings.theme.lagunaDesc": "Warm dark base with a lagoon accent",
   "settings.theme.mono": "Mono",
   "settings.theme.monoDesc": "Black and white, no tint",
+  "settings.theme.paper": "Light",
+  "settings.theme.paperDesc": "Black and white on a light background",
   "settings.locale.ru": "Русский",
   "settings.locale.en": "English",
   "api.title": "Add AI provider APIs",

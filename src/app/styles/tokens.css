@@ -1,30 +1,56 @@
 :root,
 [data-theme="mono"] {
-  color-scheme: light dark;
-  --bg: light-dark(#f4f4f4, #0b0b0b);
-  --surface: light-dark(#ffffff, #121212);
-  --ink: light-dark(#111111, #f3f3f3);
-  --muted: light-dark(#666666, #9a9a9a);
-  --line: light-dark(#e2e2e2, #2a2a2a);
-  --accent: light-dark(#111111, #f3f3f3);
-  --accent-soft: light-dark(#ececec, #1c1c1c);
-  --note: light-dark(#555555, #b0b0b0);
-  --chat: light-dark(#333333, #d0d0d0);
-  --idea: light-dark(#444444, #c4c4c4);
-  --doc: light-dark(#3a3a3a, #bcbcbc);
-  --link: light-dark(#2f2f2f, #dadada);
-  --voice: light-dark(#4a4a4a, #aeaeae);
-  --photo: light-dark(#5a5a5a, #8e8e8e);
-  --vault: light-dark(#2f2f2f, #a8a8a8);
-  --scrollbar-track: light-dark(#e8e8e8, #1f1f1f);
-  --scrollbar-thumb: light-dark(#b5b5b5, #8a8a8a);
-  --scrollbar-thumb-hover: light-dark(#999999, #a6a6a6);
+  color-scheme: dark;
+  --bg: #0b0b0b;
+  --surface: #121212;
+  --ink: #f3f3f3;
+  --muted: #9a9a9a;
+  --line: #2a2a2a;
+  --accent: #f3f3f3;
+  --accent-soft: #1c1c1c;
+  --note: #b0b0b0;
+  --chat: #d0d0d0;
+  --idea: #c4c4c4;
+  --doc: #bcbcbc;
+  --link: #dadada;
+  --voice: #aeaeae;
+  --photo: #8e8e8e;
+  --vault: #a8a8a8;
+  --scrollbar-track: #1f1f1f;
+  --scrollbar-thumb: #8a8a8a;
+  --scrollbar-thumb-hover: #a6a6a6;
   --font: "Segoe UI Variable", "Segoe UI", "SF Pro Text", ui-sans-serif, sans-serif;
   --brand: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
   --side-nav-width: 72px;
   --theme-preview-1: #0b0b0b;
   --theme-preview-2: #121212;
   --theme-preview-3: #f3f3f3;
+  --theme-preview-4: #8a8a8a;
+}
+
+[data-theme="paper"] {
+  color-scheme: light;
+  --bg: #f4f4f4;
+  --surface: #ffffff;
+  --ink: #111111;
+  --muted: #666666;
+  --line: #e2e2e2;
+  --accent: #111111;
+  --accent-soft: #ececec;
+  --note: #555555;
+  --chat: #333333;
+  --idea: #444444;
+  --doc: #3a3a3a;
+  --link: #2f2f2f;
+  --voice: #4a4a4a;
+  --photo: #5a5a5a;
+  --vault: #2f2f2f;
+  --scrollbar-track: #e8e8e8;
+  --scrollbar-thumb: #b5b5b5;
+  --scrollbar-thumb-hover: #999999;
+  --theme-preview-1: #f4f4f4;
+  --theme-preview-2: #ffffff;
+  --theme-preview-3: #111111;
   --theme-preview-4: #8a8a8a;
 }
 

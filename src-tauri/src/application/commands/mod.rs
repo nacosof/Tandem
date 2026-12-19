@@ -20,4 +20,4 @@ pub use providers::{
     clear_provider, get_active_provider, list_provider_models, list_providers, save_provider,
     set_active_provider, test_provider,
 };
-pub use settings::{get_settings, set_model};
+pub use settings::{get_settings, set_model, set_preferences};

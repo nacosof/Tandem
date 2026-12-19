@@ -18,9 +18,38 @@
 }
 
 .title-bar-actions,
-.title-bar-action {
+.title-bar-action,
+.title-bar-traffic-spacer,
+.title-bar-mac-leading {
   app-region: no-drag;
   -webkit-app-region: no-drag;
+}
+
+.title-bar-mac-leading {
+  display: flex;
+  align-items: stretch;
+  flex: 0 0 auto;
+}
+
+.title-bar-traffic-spacer {
+  flex: 0 0 70px;
+  width: 70px;
+  height: 100%;
+  pointer-events: none;
+}
+
+.title-bar.is-macos.is-fullscreen .title-bar-traffic-spacer {
+  flex-basis: 10px;
+  width: 10px;
+}
+
+.title-bar.is-macos .title-bar-mac-leading .title-bar-action {
+  width: 32px;
+  transform: translateY(1px);
+}
+
+[data-theme="paper"] .title-bar-logo {
+  filter: invert(1);
 }
 
 .title-bar-left {
@@ -29,6 +58,20 @@
   gap: 8px;
   padding: 0 14px;
   min-width: 0;
+}
+
+.title-bar.is-macos {
+  position: relative;
+}
+
+.title-bar.is-macos .title-bar-left {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  transform: translateX(-50%);
+  padding: 0;
+  pointer-events: none;
 }
 
 .title-bar-logo-wrap {
