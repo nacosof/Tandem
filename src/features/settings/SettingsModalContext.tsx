@@ -7,7 +7,7 @@ import {
   type ReactNode,
 } from "react";
 
-export type SettingsTab = "appearance" | "api";
+export type SettingsTab = "appearance" | "api" | "storage";
 
 type SettingsModalContextValue = {
   open: boolean;

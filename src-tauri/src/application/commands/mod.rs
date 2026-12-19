@@ -6,6 +6,7 @@ mod graph;
 mod memory;
 mod providers;
 mod settings;
+mod storage;
 
 pub use ask::{ask_memory, chat_memory};
 pub use attachments::prepare_chat_attachments;
@@ -21,3 +22,8 @@ pub use providers::{
     set_active_provider, test_provider,
 };
 pub use settings::{get_settings, set_model, set_preferences};
+pub use storage::{
+    clear_storage_settings, get_storage_location, get_storage_settings, move_files_to_s3,
+    pick_storage_folder, reset_storage_location, save_storage_settings, set_storage_location,
+    test_storage_settings,
+};

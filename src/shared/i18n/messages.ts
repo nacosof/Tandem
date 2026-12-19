@@ -18,6 +18,7 @@ export type MessageKey =
   | "settings.close"
   | "settings.appearance"
   | "settings.api"
+  | "settings.storage"
   | "settings.language"
   | "settings.languageHint"
   | "settings.theme"
@@ -139,7 +140,41 @@ export type MessageKey =
   | "capture.save"
   | "capture.saving"
   | "capture.saved"
-  | "capture.empty";
+  | "capture.empty"
+  | "storage.hint"
+  | "storage.location"
+  | "storage.locationDefault"
+  | "storage.locationPick"
+  | "storage.locationReset"
+  | "storage.locationSaved"
+  | "storage.locationMissing"
+  | "storage.bucketUrl"
+  | "storage.bucket"
+  | "storage.region"
+  | "storage.accessKey"
+  | "storage.secretKey"
+  | "storage.showKey"
+  | "storage.hideKey"
+  | "storage.prefix"
+  | "storage.enabled"
+  | "storage.save"
+  | "storage.test"
+  | "storage.move"
+  | "storage.moveHelp"
+  | "storage.clear"
+  | "storage.saved"
+  | "storage.cleared"
+  | "storage.moved"
+  | "storage.s3Title"
+  | "storage.connected"
+  | "storage.disconnected"
+  | "storage.inUse"
+  | "storage.notInUse"
+  | "storage.connect"
+  | "storage.disconnect"
+  | "storage.configure"
+  | "storage.connectNeedsSetup"
+  | "storage.menu";
 
 const ru: Record<MessageKey, string> = {
   "nav.ask": "Спросить",
@@ -159,6 +194,7 @@ const ru: Record<MessageKey, string> = {
   "settings.close": "Закрыть",
   "settings.appearance": "Внешний вид",
   "settings.api": "API",
+  "settings.storage": "Хранилище",
   "settings.language": "Язык",
   "settings.languageHint": "Интерфейс приложения",
   "settings.theme": "Тема",
@@ -281,6 +317,40 @@ const ru: Record<MessageKey, string> = {
   "capture.saving": "Сохраняю…",
   "capture.saved": "Сохранено",
   "capture.empty": "Добавь текст или файл.",
+  "storage.hint": "Если на компьютере мало места, подключи своё S3 хранилище. Новые файлы будут сохраняться туда.",
+  "storage.location": "Путь хранения файлов",
+  "storage.locationDefault": "Стандартная папка приложения",
+  "storage.locationPick": "Выбрать папку",
+  "storage.locationReset": "Стандартный путь",
+  "storage.locationSaved": "Путь сохранения изменён.",
+  "storage.locationMissing": "Выбранный диск сейчас недоступен.",
+  "storage.bucketUrl": "S3 URL",
+  "storage.bucket": "Название бакета",
+  "storage.region": "Регион",
+  "storage.accessKey": "Ключ доступа",
+  "storage.secretKey": "Секретный ключ",
+  "storage.showKey": "Показать ключ",
+  "storage.hideKey": "Скрыть ключ",
+  "storage.prefix": "Папка в бакете",
+  "storage.enabled": "Сохранять новые файлы в S3",
+  "storage.save": "Сохранить",
+  "storage.test": "Проверить",
+  "storage.move": "Перенести сохранённые файлы",
+  "storage.moveHelp": "Файлы, которые уже лежат на компьютере, загрузятся в S3, а локальные копии удалятся, чтобы освободить место. Кнопка работает, когда включена галочка. Перед переносом настройки сохраняются.",
+  "storage.clear": "Удалить подключение",
+  "storage.saved": "Хранилище сохранено.",
+  "storage.cleared": "Подключение удалено.",
+  "storage.moved": "Перенесено файлов: {count}. Не найдено на диске: {missing}.",
+  "storage.s3Title": "S3 Tandem",
+  "storage.connected": "Подключено",
+  "storage.disconnected": "Не подключено",
+  "storage.inUse": "Используется",
+  "storage.notInUse": "Не используется",
+  "storage.connect": "Подключить",
+  "storage.disconnect": "Отключить",
+  "storage.configure": "Настроить",
+  "storage.connectNeedsSetup": "Сначала настрой S3.",
+  "storage.menu": "Действия S3",
 };
 
 const en: Record<MessageKey, string> = {
@@ -301,6 +371,7 @@ const en: Record<MessageKey, string> = {
   "settings.close": "Close",
   "settings.appearance": "Appearance",
   "settings.api": "API",
+  "settings.storage": "Storage",
   "settings.language": "Language",
   "settings.languageHint": "App interface language",
   "settings.theme": "Theme",
@@ -423,6 +494,40 @@ const en: Record<MessageKey, string> = {
   "capture.saving": "Saving…",
   "capture.saved": "Saved",
   "capture.empty": "Add text or a file.",
+  "storage.hint": "If the computer is short on space, connect your own S3 storage. New files will be saved there.",
+  "storage.location": "File storage path",
+  "storage.locationDefault": "Default app folder",
+  "storage.locationPick": "Choose folder",
+  "storage.locationReset": "Default location",
+  "storage.locationSaved": "Save location changed.",
+  "storage.locationMissing": "The selected disk is unavailable.",
+  "storage.bucketUrl": "S3 URL",
+  "storage.bucket": "Bucket name",
+  "storage.region": "Region",
+  "storage.accessKey": "Access key",
+  "storage.secretKey": "Secret key",
+  "storage.showKey": "Show key",
+  "storage.hideKey": "Hide key",
+  "storage.prefix": "Folder in the bucket",
+  "storage.enabled": "Save new files to S3",
+  "storage.save": "Save",
+  "storage.test": "Test",
+  "storage.move": "Move saved files",
+  "storage.moveHelp": "Files already stored on this computer will be uploaded to S3, and the local copies will be deleted to free space. The button works when the checkbox is on. Settings are saved before the move.",
+  "storage.clear": "Remove connection",
+  "storage.saved": "Storage saved.",
+  "storage.cleared": "Connection removed.",
+  "storage.moved": "Moved files: {count}. Missing on disk: {missing}.",
+  "storage.s3Title": "S3 Tandem",
+  "storage.connected": "Connected",
+  "storage.disconnected": "Not connected",
+  "storage.inUse": "In use",
+  "storage.notInUse": "Not in use",
+  "storage.connect": "Connect",
+  "storage.disconnect": "Disconnect",
+  "storage.configure": "Configure",
+  "storage.connectNeedsSetup": "Set up S3 first.",
+  "storage.menu": "S3 actions",
 };
 
 const catalogs: Record<Locale, Record<MessageKey, string>> = { ru, en };

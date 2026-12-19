@@ -5,13 +5,15 @@ mod state;
 
 use application::commands::{
     add_memory, ask_memory, attach_memory_files, capture_memory, chat_memory, clear_provider,
-    create_chat, delete_chat, delete_memory, delete_memory_file, get_active_provider,
-    get_chat_messages, get_memory, get_settings, list_chats, list_memory, list_memory_files,
-    list_provider_models, list_providers, memory_graph, move_memory_file, prepare_chat_attachments,
-    read_stored_file, rename_memory, save_provider, set_active_provider, set_model, set_preferences,
-    test_provider, update_memory_body,
+    clear_storage_settings, create_chat, delete_chat, delete_memory, delete_memory_file,
+    get_active_provider, get_chat_messages, get_memory, get_settings, get_storage_location,
+    get_storage_settings, list_chats, list_memory, list_memory_files, list_provider_models,
+    list_providers, memory_graph, move_files_to_s3, move_memory_file, pick_storage_folder,
+    prepare_chat_attachments, read_stored_file, rename_memory, reset_storage_location,
+    save_provider, save_storage_settings, set_active_provider, set_model, set_preferences,
+    set_storage_location, test_provider, test_storage_settings, update_memory_body,
 };
-use infrastructure::storage::{migrate_legacy_db, AppPaths};
+use infrastructure::storage::{migrate_legacy_db, resolve_root, AppPaths};
 use state::AppState;
 use std::sync::Mutex;
 use tauri::Manager;
@@ -21,12 +23,15 @@ pub fn run() {
     tauri::Builder::default()
         .setup(|app| {
             let data_dir = app.path().app_data_dir().expect("app data dir");
-            let paths = AppPaths::ensure(data_dir.clone()).expect("create app storage dirs");
-            migrate_legacy_db(&data_dir, &paths.db_path()).expect("migrate legacy database");
+            std::fs::create_dir_all(&data_dir).expect("create app data dir");
+            let (storage_root, _) = resolve_root(&data_dir);
+            let paths = AppPaths::ensure(storage_root.clone()).expect("create app storage dirs");
+            migrate_legacy_db(&storage_root, &paths.db_path()).expect("migrate legacy database");
             let conn = infrastructure::sqlite::open(&paths.db_path()).expect("open sqlite database");
             app.manage(AppState {
                 db: Mutex::new(conn),
-                paths,
+                paths: Mutex::new(paths),
+                default_root: data_dir,
             });
             Ok(())
         })
@@ -34,6 +39,15 @@ pub fn run() {
             get_settings,
             set_model,
             set_preferences,
+            get_storage_settings,
+            save_storage_settings,
+            test_storage_settings,
+            clear_storage_settings,
+            move_files_to_s3,
+            get_storage_location,
+            pick_storage_folder,
+            set_storage_location,
+            reset_storage_location,
             list_memory,
             add_memory,
             capture_memory,

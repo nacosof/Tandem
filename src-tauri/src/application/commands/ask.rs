@@ -49,7 +49,10 @@ pub async fn chat_memory(
     }
 
     let (stored_message, turn_images) = compose_user_payload(&message, &attachments)?;
-    let attachments_dir = state.paths.attachments_dir();
+    let mut stored_files = Vec::with_capacity(attachments.len());
+    for item in &attachments {
+        stored_files.push(storage::store_attachment(state.inner(), item).await?);
+    }
 
     let (meta, config, items, mut history, count_before, current_title) = {
         let conn = state.db.lock().map_err(|e| e.to_string())?;
@@ -73,9 +76,8 @@ pub async fn chat_memory(
         }
 
         let mut file_ids = Vec::new();
-        for item in &attachments {
-            let (stored_file, _) = storage::persist_attachment(&attachments_dir, item)?;
-            let saved = sqlite::insert_file(&conn, &stored_file, Some(&chat_id), None)
+        for stored_file in &stored_files {
+            let saved = sqlite::insert_file(&conn, stored_file, Some(&chat_id), None)
                 .map_err(|e| e.to_string())?;
             file_ids.push(saved.id);
         }

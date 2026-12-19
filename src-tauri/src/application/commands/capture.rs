@@ -39,7 +39,11 @@ pub async fn capture_memory(
     )
     .await?;
 
-    let attachments_dir = state.paths.attachments_dir();
+    let mut stored_files = Vec::with_capacity(input.attachments.len());
+    for item in &input.attachments {
+        stored_files.push(storage::store_attachment(state.inner(), item).await?);
+    }
+
     let memory = MemoryItem {
         id: uuid::Uuid::new_v4().to_string(),
         kind,
@@ -53,9 +57,8 @@ pub async fn capture_memory(
         let conn = state.db.lock().map_err(|e| e.to_string())?;
         sqlite::insert_item(&conn, &memory).map_err(|e| e.to_string())?;
 
-        for item in &input.attachments {
-            let (stored_file, _) = storage::persist_attachment(&attachments_dir, item)?;
-            let saved = sqlite::insert_file(&conn, &stored_file, None, None)
+        for stored_file in &stored_files {
+            let saved = sqlite::insert_file(&conn, stored_file, None, None)
                 .map_err(|e| e.to_string())?;
             sqlite::set_file_memory_id(&conn, &saved.id, &memory.id).map_err(|e| e.to_string())?;
         }

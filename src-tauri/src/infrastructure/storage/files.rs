@@ -6,8 +6,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use uuid::Uuid;
 
-pub fn persist_attachment(
-    attachments_dir: &Path,
+pub fn prepare_attachment(
     attachment: &ChatAttachment,
 ) -> Result<(NewStoredFile, Vec<u8>), String> {
     let id = Uuid::new_v4().to_string();
@@ -50,10 +49,6 @@ pub fn persist_attachment(
 
     let ext = ext_for_name_or_mime(&name, &mime, &kind);
     let rel_path = format!("{id}.{ext}");
-    let abs = attachments_dir.join(&rel_path);
-    ensure_parent(&abs)?;
-    fs::write(&abs, &bytes).map_err(|e| format!("Не удалось сохранить файл {name}: {e}"))?;
-
     let sha256 = hex_sha256(&bytes);
     Ok((
         NewStoredFile {
@@ -69,17 +64,18 @@ pub fn persist_attachment(
     ))
 }
 
-pub fn remove_file_bytes(attachments_dir: &Path, rel_path: &str) -> Result<(), String> {
+pub fn write_local_file(attachments_dir: &Path, rel_path: &str, bytes: &[u8]) -> Result<(), String> {
+    let abs = attachments_dir.join(rel_path);
+    if let Some(parent) = abs.parent() {
+        fs::create_dir_all(parent).map_err(|e| format!("Не удалось создать папку: {e}"))?;
+    }
+    fs::write(&abs, bytes).map_err(|e| format!("Не удалось сохранить файл: {e}"))
+}
+
+pub fn remove_local_file(attachments_dir: &Path, rel_path: &str) -> Result<(), String> {
     let abs = attachments_dir.join(rel_path);
     if abs.exists() {
         fs::remove_file(&abs).map_err(|e| format!("Не удалось удалить файл: {e}"))?;
-    }
-    Ok(())
-}
-
-fn ensure_parent(path: &Path) -> Result<(), String> {
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent).map_err(|e| format!("Не удалось создать папку: {e}"))?;
     }
     Ok(())
 }

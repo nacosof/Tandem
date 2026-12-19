@@ -129,12 +129,34 @@
   padding: 9px 12px;
   font-size: 13px;
   cursor: pointer;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease,
+    box-shadow 160ms ease,
+    transform 160ms ease;
+}
+
+.api-actions button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--ink) 7%, var(--surface));
+  border-color: color-mix(in srgb, var(--ink) 24%, var(--line));
+  transform: translateY(-1px);
+}
+
+.api-actions button:active:not(:disabled) {
+  transform: translateY(0);
 }
 
 .api-actions button[type="submit"] {
   border-color: var(--accent);
   background: var(--accent);
   color: light-dark(#fafaf8, #10201e);
+}
+
+.api-actions button[type="submit"]:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 86%, var(--bg));
+  border-color: color-mix(in srgb, var(--accent) 86%, var(--bg));
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--accent) 22%, transparent);
 }
 
 .api-actions button.is-danger {
@@ -144,6 +166,18 @@
 
 .api-actions button.is-danger:hover:not(:disabled) {
   background: color-mix(in srgb, light-dark(#8a2f2f, #ef9a9a) 12%, transparent);
+  border-color: color-mix(in srgb, light-dark(#8a2f2f, #ef9a9a) 72%, var(--line));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .api-actions button {
+    transition: none;
+  }
+
+  .api-actions button:hover:not(:disabled),
+  .api-actions button:active:not(:disabled) {
+    transform: none;
+  }
 }
 
 .api-actions button:disabled {

@@ -305,3 +305,315 @@
 .theme-swatch.is-paper .theme-swatch-line.is-accent {
   background: #111111;
 }
+
+.storage-form {
+  max-width: 560px;
+}
+
+.storage-location {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 22px;
+}
+
+.storage-location-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.storage-location h4 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.storage-location-head span {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.storage-location-head span.is-on {
+  color: var(--ink);
+}
+
+.storage-path {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 12px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.storage-s3 {
+  display: grid;
+}
+
+.storage-s3-status {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 12px 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+}
+
+.storage-s3-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.storage-s3-copy strong {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.storage-s3-copy span {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.storage-s3-copy span.is-on {
+  color: var(--ink);
+}
+
+.storage-s3-arrow {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    transform 160ms ease;
+}
+
+.storage-s3-arrow:hover {
+  background: color-mix(in srgb, var(--ink) 7%, var(--surface));
+  border-color: color-mix(in srgb, var(--ink) 24%, var(--line));
+}
+
+.storage-s3-arrow svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform 180ms ease;
+}
+
+.storage-s3-arrow.is-open svg {
+  transform: rotate(180deg);
+}
+
+.storage-s3-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 3;
+  min-width: 160px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: 0 12px 28px color-mix(in srgb, #000 28%, transparent);
+  display: grid;
+  gap: 2px;
+}
+
+.storage-s3-menu button {
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  padding: 8px 10px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.storage-s3-menu button:hover {
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+}
+
+.storage-s3-panel {
+  max-height: 0;
+  opacity: 0;
+  overflow: hidden;
+  pointer-events: none;
+  transition:
+    max-height 280ms ease,
+    opacity 200ms ease;
+}
+
+.storage-s3-panel.is-open {
+  max-height: 1400px;
+  opacity: 1;
+  overflow: visible;
+  pointer-events: auto;
+}
+
+.storage-s3-panel-inner {
+  overflow: hidden;
+  min-height: 0;
+}
+
+.storage-s3-panel.is-open .storage-s3-panel-inner {
+  overflow: visible;
+}
+
+.storage-hint,
+.storage-field-hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.storage-secret {
+  position: relative;
+}
+
+.storage-secret input {
+  width: 100%;
+  box-sizing: border-box;
+  padding-right: 42px;
+}
+
+.storage-secret-toggle {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transform: translateY(-50%);
+  transition:
+    color 160ms ease,
+    background 160ms ease;
+}
+
+.storage-secret-toggle:hover {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+}
+
+.storage-secret-toggle svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.storage-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.storage-toggle input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent);
+}
+
+.storage-move {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.storage-help {
+  position: relative;
+  display: inline-flex;
+}
+
+.api-actions .storage-help-btn {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 14px;
+  line-height: 1;
+  color: var(--muted);
+}
+
+.api-actions .storage-help-btn:hover:not(:disabled) {
+  color: var(--ink);
+  transform: translateY(-1px) scale(1.06);
+}
+
+.storage-help-tip {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  z-index: 2;
+  width: 240px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 12px;
+  line-height: 1.4;
+  box-shadow: 0 10px 24px color-mix(in srgb, #000 28%, transparent);
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(4px);
+  transition:
+    opacity 160ms ease,
+    transform 160ms ease;
+}
+
+.storage-help:hover .storage-help-tip,
+.storage-help:focus-within .storage-help-tip {
+  opacity: 1;
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .api-actions .storage-help-btn:hover:not(:disabled) {
+    transform: none;
+  }
+
+  .storage-help-tip,
+  .storage-s3-panel,
+  .storage-s3-arrow svg {
+    transition: none;
+  }
+
+  .storage-s3-panel:not(.is-open) {
+    max-height: 0;
+  }
+}

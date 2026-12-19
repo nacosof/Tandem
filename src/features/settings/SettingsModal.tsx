@@ -3,9 +3,16 @@ import { useT } from "../../shared/i18n/useT";
 import { IconDelete } from "../../shared/ui/IconDelete";
 import { AppearanceSettingsPage } from "./AppearanceSettingsPage";
 import { ApiSettingsPage } from "./ApiSettingsPage";
+import { StorageSettingsPage } from "./StorageSettingsPage";
 import { useSettingsModal, type SettingsTab } from "./SettingsModalContext";
 
-const TABS: SettingsTab[] = ["appearance", "api"];
+const TABS: SettingsTab[] = ["appearance", "api", "storage"];
+
+function tabLabel(tab: SettingsTab, t: (key: "settings.appearance" | "settings.api" | "settings.storage") => string) {
+  if (tab === "appearance") return t("settings.appearance");
+  if (tab === "api") return t("settings.api");
+  return t("settings.storage");
+}
 
 export function SettingsModal() {
   const t = useT();
@@ -43,7 +50,7 @@ export function SettingsModal() {
                 className={`settings-modal-nav-btn${tab === item ? " is-active" : ""}`}
                 onClick={() => setTab(item)}
               >
-                {item === "appearance" ? t("settings.appearance") : t("settings.api")}
+                {tabLabel(item, t)}
               </button>
             ))}
           </nav>
@@ -51,7 +58,7 @@ export function SettingsModal() {
 
         <div className="settings-modal-main">
           <div className="settings-modal-main-top">
-            <h3>{tab === "appearance" ? t("settings.appearance") : t("settings.api")}</h3>
+            <h3>{tabLabel(tab, t)}</h3>
             <IconDelete
               className="is-neutral"
               aria-label={t("settings.close")}
@@ -60,7 +67,13 @@ export function SettingsModal() {
             />
           </div>
           <div className="settings-modal-body">
-            {tab === "appearance" ? <AppearanceSettingsPage /> : <ApiSettingsPage />}
+            {tab === "appearance" ? (
+              <AppearanceSettingsPage />
+            ) : tab === "api" ? (
+              <ApiSettingsPage />
+            ) : (
+              <StorageSettingsPage />
+            )}
           </div>
         </div>
       </div>

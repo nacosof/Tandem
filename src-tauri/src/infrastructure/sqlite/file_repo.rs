@@ -86,6 +86,38 @@ pub fn set_file_memory_id(
     Ok(())
 }
 
+pub fn list_all_files(conn: &Connection) -> Result<Vec<StoredFile>, rusqlite::Error> {
+    let mut stmt = conn.prepare(
+        "SELECT id, kind, name, mime, size_bytes, sha256, rel_path, created_at, chat_id, message_id
+         FROM stored_files
+         ORDER BY created_at ASC",
+    )?;
+    let rows = stmt
+        .query_map([], map_file)?
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(rows)
+}
+
+pub fn update_file_rel_path(
+    conn: &Connection,
+    file_id: &str,
+    rel_path: &str,
+) -> Result<(), rusqlite::Error> {
+    conn.execute(
+        "UPDATE stored_files SET rel_path = ?1 WHERE id = ?2",
+        params![rel_path, file_id],
+    )?;
+    Ok(())
+}
+
+pub fn count_s3_files(conn: &Connection) -> Result<i64, rusqlite::Error> {
+    conn.query_row(
+        "SELECT COUNT(*) FROM stored_files WHERE rel_path LIKE 's3:%'",
+        [],
+        |row| row.get(0),
+    )
+}
+
 pub fn get_file(conn: &Connection, file_id: &str) -> Result<Option<StoredFile>, rusqlite::Error> {
     conn.query_row(
         "SELECT id, kind, name, mime, size_bytes, sha256, rel_path, created_at, chat_id, message_id
