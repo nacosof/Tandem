@@ -7,7 +7,16 @@ import { itemTags, tagMark } from "../../shared/memoryTags";
 import { canvasPlainText } from "../memory/noteBlocks";
 import { usePreferences } from "../../shared/preferences/PreferencesProvider";
 import { useCaptureModal } from "../capture/CaptureModalContext";
+import { DateField } from "./DateField";
 import { relativeDay, timeOfDay } from "./format";
+
+function boundTime(value: string, end: boolean) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return null;
+  const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  if (end) date.setHours(23, 59, 59, 999);
+  return date.getTime();
+}
 
 function cleanBody(body: string) {
   return canvasPlainText(body)
@@ -26,6 +35,9 @@ export function TimelinePage() {
   const [previews, setPreviews] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const rangeActive = Boolean(from || to);
 
   useEffect(() => {
     let alive = true;
@@ -88,16 +100,28 @@ export function TimelinePage() {
     };
   }, [items]);
 
+  const visible = useMemo(() => {
+    const start = boundTime(from, false);
+    const end = boundTime(to, true);
+    return items.filter((item) => {
+      const time = new Date(item.createdAt).getTime();
+      if (Number.isNaN(time)) return false;
+      if (start !== null && time < start) return false;
+      if (end !== null && time > end) return false;
+      return true;
+    });
+  }, [items, from, to]);
+
   const groups = useMemo(() => {
     const map = new Map<string, MemoryItem[]>();
-    for (const item of items) {
+    for (const item of visible) {
       const key = relativeDay(item.createdAt, locale, t);
       const list = map.get(key) ?? [];
       list.push(item);
       map.set(key, list);
     }
     return Array.from(map.entries());
-  }, [items, locale, t]);
+  }, [visible, locale, t]);
 
   return (
     <section className="timeline-page">
@@ -105,6 +129,26 @@ export function TimelinePage() {
         <div>
           <h1>{t("timeline.title")}</h1>
           <p>{t("timeline.subtitle")}</p>
+        </div>
+        <div className="timeline-range">
+          <button
+            type="button"
+            className={`timeline-range-all${rangeActive ? "" : " is-active"}`}
+            onClick={() => {
+              setFrom("");
+              setTo("");
+            }}
+          >
+            {t("timeline.all")}
+          </button>
+          <label>
+            <span>{t("timeline.from")}</span>
+            <DateField value={from} max={to || undefined} onChange={setFrom} />
+          </label>
+          <label>
+            <span>{t("timeline.to")}</span>
+            <DateField value={to} min={from || undefined} onChange={setTo} />
+          </label>
         </div>
       </header>
 
@@ -146,7 +190,7 @@ export function TimelinePage() {
           </div>
         ))}
         {!loading && !error && groups.length === 0 && (
-          <p className="empty">{t("timeline.empty")}</p>
+          <p className="empty">{rangeActive ? t("timeline.rangeEmpty") : t("timeline.empty")}</p>
         )}
       </div>
     </section>

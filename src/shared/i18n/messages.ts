@@ -80,6 +80,9 @@ export type MessageKey =
   | "timeline.subtitle"
   | "timeline.filters"
   | "timeline.all"
+  | "timeline.from"
+  | "timeline.to"
+  | "timeline.rangeEmpty"
   | "timeline.ideas"
   | "timeline.chats"
   | "timeline.docs"
@@ -292,9 +295,12 @@ const ru: Record<MessageKey, string> = {
   "ask.graphAll": "Все",
   "timeline.title": "Timeline",
   "timeline.empty": "Пока пусто. Добавь первую запись.",
-  "timeline.subtitle": "История добавлений по дням.",
+  "timeline.subtitle": "История сохранения по дням.",
   "timeline.filters": "Теги",
   "timeline.all": "Все",
+  "timeline.from": "С",
+  "timeline.to": "По",
+  "timeline.rangeEmpty": "В этом периоде пусто.",
   "timeline.ideas": "Идеи",
   "timeline.chats": "Переписки",
   "timeline.docs": "Документы",
@@ -508,9 +514,12 @@ const en: Record<MessageKey, string> = {
   "ask.graphAll": "All",
   "timeline.title": "Timeline",
   "timeline.empty": "Nothing yet. Add the first entry.",
-  "timeline.subtitle": "Addition history by day.",
+  "timeline.subtitle": "Save history by day.",
   "timeline.filters": "Tags",
   "timeline.all": "All",
+  "timeline.from": "From",
+  "timeline.to": "To",
+  "timeline.rangeEmpty": "Nothing in this period.",
   "timeline.ideas": "Ideas",
   "timeline.chats": "Chats",
   "timeline.docs": "Documents",
