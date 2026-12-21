@@ -12,8 +12,8 @@
 </p>
 
 <h3 align="center">
-  An open personal AI memory system that brings your ideas, conversations,<br />
-  documents, and knowledge into one place with intelligent search.
+  An open personal AI memory and tools system that brings your ideas, conversations,<br />
+  documents, and knowledge into one place to store, search, and work with information.
 </h3>
 
 ---
