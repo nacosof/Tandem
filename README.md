@@ -22,6 +22,22 @@
 
 Save materials from different sources, ask questions against your knowledge base, and return to important thoughts, decisions, and ideas. AI helps uncover non-obvious connections and extract useful information even from long-forgotten notes.
 
+### What it does
+
+- **Ask** — memory graph, search, and AI chat
+- **Memory** — folders with photos, music, files, and notes; tags mark folders for the graph and search
+- **Timeline** — save history in time order
+- **Tools** — photo conversion to PNG, JPG, WEBP, and other formats
+- **AI** — connect your own AI via API
+- **S3** — connect your own bucket; the same folders and files appear on another computer
+
+### Run
+
+```bash
+npm install
+npm run tauri dev
+```
+
 ### Stack
 
 | Layer | Tech |

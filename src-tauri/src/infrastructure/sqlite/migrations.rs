@@ -1,6 +1,6 @@
 use rusqlite::{params, Connection, OptionalExtension};
 
-const LATEST: u32 = 3;
+const LATEST: u32 = 4;
 
 pub fn run(conn: &Connection) -> Result<(), rusqlite::Error> {
     conn.execute_batch(
@@ -19,6 +19,7 @@ pub fn run(conn: &Connection) -> Result<(), rusqlite::Error> {
             1 => migrate_v1(conn)?,
             2 => migrate_v2(conn)?,
             3 => migrate_v3(conn)?,
+            4 => migrate_v4(conn)?,
             _ => {}
         }
         set_version(conn, version)?;
@@ -94,6 +95,44 @@ fn migrate_v3(conn: &Connection) -> Result<(), rusqlite::Error> {
     conn.execute(
         "UPDATE memory_items SET tags = kind WHERE trim(tags) = ''",
         [],
+    )?;
+    Ok(())
+}
+
+fn migrate_v4(conn: &Connection) -> Result<(), rusqlite::Error> {
+    let _ = conn.execute(
+        "ALTER TABLE memory_items ADD COLUMN updated_at TEXT NOT NULL DEFAULT ''",
+        [],
+    );
+    let _ = conn.execute(
+        "ALTER TABLE stored_files ADD COLUMN updated_at TEXT NOT NULL DEFAULT ''",
+        [],
+    );
+    let _ = conn.execute(
+        "ALTER TABLE stored_files ADD COLUMN remote_path TEXT NOT NULL DEFAULT ''",
+        [],
+    );
+    conn.execute(
+        "UPDATE memory_items SET updated_at = created_at WHERE trim(updated_at) = ''",
+        [],
+    )?;
+    conn.execute(
+        "UPDATE stored_files SET updated_at = created_at WHERE trim(updated_at) = ''",
+        [],
+    )?;
+    conn.execute(
+        "UPDATE stored_files SET remote_path = rel_path WHERE rel_path LIKE 's3:%' AND trim(remote_path) = ''",
+        [],
+    )?;
+    conn.execute_batch(
+        "
+        CREATE TABLE IF NOT EXISTS sync_tombstones (
+            kind TEXT NOT NULL,
+            id TEXT NOT NULL,
+            deleted_at TEXT NOT NULL,
+            PRIMARY KEY (kind, id)
+        );
+        ",
     )?;
     Ok(())
 }

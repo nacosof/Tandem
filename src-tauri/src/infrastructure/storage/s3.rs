@@ -19,14 +19,24 @@ pub async fn put_object(
 }
 
 pub async fn get_object(config: &S3Settings, key: &str) -> Result<Vec<u8>, String> {
+    match get_object_if_exists(config, key).await? {
+        Some(bytes) => Ok(bytes),
+        None => Err("S3 не отдал файл (404).".into()),
+    }
+}
+
+pub async fn get_object_if_exists(config: &S3Settings, key: &str) -> Result<Option<Vec<u8>>, String> {
     let response = send_object(config, "GET", key, None, None).await?;
+    if response.status().as_u16() == 404 {
+        return Ok(None);
+    }
     if !response.status().is_success() {
         return Err(s3_error(response, "S3 не отдал файл").await);
     }
     response
         .bytes()
         .await
-        .map(|bytes| bytes.to_vec())
+        .map(|bytes| Some(bytes.to_vec()))
         .map_err(|e| format!("Не удалось прочитать ответ S3: {e}"))
 }
 
@@ -254,6 +264,15 @@ pub fn object_key(config: &S3Settings, name: &str) -> String {
         format!("files/{name}")
     } else {
         format!("{prefix}/files/{name}")
+    }
+}
+
+pub fn catalog_key(config: &S3Settings) -> String {
+    let prefix = config.prefix.trim().trim_matches('/');
+    if prefix.is_empty() {
+        "catalog.json".into()
+    } else {
+        format!("{prefix}/catalog.json")
     }
 }
 

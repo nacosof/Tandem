@@ -14,7 +14,7 @@ use application::commands::{
     prepare_chat_attachments, read_stored_file, rename_memory, reset_storage_location,
     save_converted_image, save_provider, save_storage_settings, set_active_provider, set_model,
     set_preferences,
-    set_storage_location, test_provider, test_storage_settings, update_memory_body,
+    set_storage_location, sync_memory, test_provider, test_storage_settings, update_memory_body,
     update_memory_tags,
 };
 use infrastructure::storage::{migrate_legacy_db, resolve_root, AppPaths};
@@ -85,7 +85,8 @@ pub fn run() {
             set_active_provider,
             test_provider,
             list_provider_models,
-            memory_graph
+            memory_graph,
+            sync_memory
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

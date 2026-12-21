@@ -14,6 +14,13 @@ export type StoredFileDto = {
   messageId?: string | null;
 };
 
+export function syncMemory() {
+  if (typeof window === "undefined" || !("__TAURI_INTERNALS__" in window)) {
+    return Promise.resolve();
+  }
+  return invoke<void>("sync_memory");
+}
+
 export function listMemory(kind?: string) {
   return invoke<MemoryItem[]>("list_memory", { kind: kind ?? null });
 }

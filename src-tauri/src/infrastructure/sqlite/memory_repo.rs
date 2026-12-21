@@ -1,10 +1,11 @@
 use crate::domain::memory::{item_tags, MemoryItem};
+use chrono::Utc;
 use rusqlite::{params, Connection};
 
 pub fn insert_item(conn: &Connection, item: &MemoryItem) -> Result<(), rusqlite::Error> {
     conn.execute(
-        "INSERT INTO memory_items (id, kind, title, body, created_at, related, tags)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+        "INSERT INTO memory_items (id, kind, title, body, created_at, related, tags, updated_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
         params![
             item.id,
             item.kind,
@@ -12,8 +13,54 @@ pub fn insert_item(conn: &Connection, item: &MemoryItem) -> Result<(), rusqlite:
             item.body,
             item.created_at,
             item.related,
-            item.tags
+            item.tags,
+            item.created_at
         ],
+    )?;
+    Ok(())
+}
+
+pub fn upsert_item(conn: &Connection, item: &MemoryItem, updated_at: &str) -> Result<(), rusqlite::Error> {
+    conn.execute(
+        "INSERT INTO memory_items (id, kind, title, body, created_at, related, tags, updated_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+         ON CONFLICT(id) DO UPDATE SET
+           kind = excluded.kind,
+           title = excluded.title,
+           body = excluded.body,
+           created_at = excluded.created_at,
+           related = excluded.related,
+           tags = excluded.tags,
+           updated_at = excluded.updated_at",
+        params![
+            item.id,
+            item.kind,
+            item.title,
+            item.body,
+            item.created_at,
+            item.related,
+            item.tags,
+            updated_at
+        ],
+    )?;
+    Ok(())
+}
+
+pub fn list_item_stamps(conn: &Connection) -> Result<Vec<(MemoryItem, String)>, rusqlite::Error> {
+    let mut stmt = conn.prepare(
+        "SELECT id, kind, title, body, created_at, related, tags, updated_at
+         FROM memory_items",
+    )?;
+    let rows = stmt
+        .query_map([], |row| Ok((map_item(row)?, row.get::<_, String>(7)?)))?
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(rows)
+}
+
+fn touch_item(conn: &Connection, id: &str) -> Result<(), rusqlite::Error> {
+    conn.execute(
+        "UPDATE memory_items SET updated_at = ?1 WHERE id = ?2",
+        params![Utc::now().to_rfc3339(), id],
     )?;
     Ok(())
 }
@@ -137,7 +184,7 @@ pub fn rename_item(conn: &Connection, id: &str, title: &str) -> Result<(), rusql
         "UPDATE memory_items SET title = ?1 WHERE id = ?2",
         params![title, id],
     )?;
-    Ok(())
+    touch_item(conn, id)
 }
 
 pub fn update_item_body(conn: &Connection, id: &str, body: &str) -> Result<(), rusqlite::Error> {
@@ -145,7 +192,7 @@ pub fn update_item_body(conn: &Connection, id: &str, body: &str) -> Result<(), r
         "UPDATE memory_items SET body = ?1 WHERE id = ?2",
         params![body, id],
     )?;
-    Ok(())
+    touch_item(conn, id)
 }
 
 pub fn update_item_tags(conn: &Connection, id: &str, tags: &str) -> Result<(), rusqlite::Error> {
@@ -153,7 +200,7 @@ pub fn update_item_tags(conn: &Connection, id: &str, tags: &str) -> Result<(), r
         "UPDATE memory_items SET tags = ?1 WHERE id = ?2",
         params![tags, id],
     )?;
-    Ok(())
+    touch_item(conn, id)
 }
 
 fn map_item(row: &rusqlite::Row<'_>) -> Result<MemoryItem, rusqlite::Error> {

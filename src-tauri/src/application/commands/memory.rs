@@ -51,7 +51,7 @@ pub async fn read_stored_file(
             .map_err(|e| e.to_string())?
             .ok_or_else(|| "Файл не найден.".to_string())?
     };
-    let bytes = storage::read_stored_bytes(state.inner(), &file.rel_path).await?;
+    let bytes = storage::read_stored_bytes_with_remote(state.inner(), &file.rel_path, &file.remote_path).await?;
     Ok(StoredFileContent {
         mime: file.mime,
         data: STANDARD.encode(bytes),
@@ -68,18 +68,30 @@ pub async fn delete_memory(state: State<'_, AppState>, id: String) -> Result<(),
         {
             return Err("Запись не найдена.".into());
         }
-        let rel_paths = sqlite::delete_files_for_memory(&conn, &id).map_err(|e| e.to_string())?;
+        let files = sqlite::list_files_for_memory(&conn, &id).map_err(|e| e.to_string())?;
+        let deleted_at = chrono::Utc::now().to_rfc3339();
+        sqlite::remember_deleted(&conn, "item", &id, &deleted_at).map_err(|e| e.to_string())?;
+        for file in &files {
+            sqlite::remember_deleted(&conn, "file", &file.id, &deleted_at).map_err(|e| e.to_string())?;
+        }
+        let rel_paths = files
+            .iter()
+            .flat_map(|file| [file.rel_path.clone(), file.remote_path.clone()])
+            .filter(|path| !path.is_empty())
+            .collect::<Vec<_>>();
+        sqlite::delete_files_for_memory(&conn, &id).map_err(|e| e.to_string())?;
         sqlite::delete_item(&conn, &id).map_err(|e| e.to_string())?;
         rel_paths
     };
     for rel in rel_paths {
         let _ = storage::remove_stored_bytes(state.inner(), &rel).await;
     }
+    storage::sync_if_enabled(state.inner()).await;
     Ok(())
 }
 
 #[tauri::command]
-pub fn add_memory(state: State<'_, AppState>, item: NewMemoryItem) -> Result<MemoryItem, String> {
+pub async fn add_memory(state: State<'_, AppState>, item: NewMemoryItem) -> Result<MemoryItem, String> {
     let tags = crate::domain::memory::normalize_tags(&item.kind);
     let memory = MemoryItem {
         id: uuid::Uuid::new_v4().to_string(),
@@ -90,13 +102,16 @@ pub fn add_memory(state: State<'_, AppState>, item: NewMemoryItem) -> Result<Mem
         related: item.related,
         tags: if tags.is_empty() { "vault".into() } else { tags },
     };
-    let conn = state.db.lock().map_err(|e| e.to_string())?;
-    sqlite::insert_item(&conn, &memory).map_err(|e| e.to_string())?;
+    {
+        let conn = state.db.lock().map_err(|e| e.to_string())?;
+        sqlite::insert_item(&conn, &memory).map_err(|e| e.to_string())?;
+    }
+    storage::sync_if_enabled(state.inner()).await;
     Ok(memory)
 }
 
 #[tauri::command]
-pub fn rename_memory(
+pub async fn rename_memory(
     state: State<'_, AppState>,
     id: String,
     title: String,
@@ -106,97 +121,121 @@ pub fn rename_memory(
         return Err("Название не может быть пустым.".into());
     }
     let title: String = title.chars().take(96).collect();
-    let conn = state.db.lock().map_err(|e| e.to_string())?;
-    if sqlite::get_item(&conn, &id)
-        .map_err(|e| e.to_string())?
-        .is_none()
-    {
-        return Err("Запись не найдена.".into());
-    }
-    sqlite::rename_item(&conn, &id, &title).map_err(|e| e.to_string())?;
-    sqlite::get_item(&conn, &id)
-        .map_err(|e| e.to_string())?
-        .ok_or_else(|| "Запись не найдена.".into())
+    let item = {
+        let conn = state.db.lock().map_err(|e| e.to_string())?;
+        if sqlite::get_item(&conn, &id)
+            .map_err(|e| e.to_string())?
+            .is_none()
+        {
+            return Err("Запись не найдена.".into());
+        }
+        sqlite::rename_item(&conn, &id, &title).map_err(|e| e.to_string())?;
+        sqlite::get_item(&conn, &id)
+            .map_err(|e| e.to_string())?
+            .ok_or_else(|| "Запись не найдена.".to_string())?
+    };
+    storage::sync_if_enabled(state.inner()).await;
+    Ok(item)
 }
 
 #[tauri::command]
-pub fn update_memory_tags(
+pub async fn update_memory_tags(
     state: State<'_, AppState>,
     id: String,
     tags: String,
 ) -> Result<MemoryItem, String> {
     let tags = crate::domain::memory::normalize_tags(&tags);
-    let conn = state.db.lock().map_err(|e| e.to_string())?;
-    if sqlite::get_item(&conn, &id)
-        .map_err(|e| e.to_string())?
-        .is_none()
-    {
-        return Err("Запись не найдена.".into());
-    }
-    sqlite::update_item_tags(&conn, &id, &tags).map_err(|e| e.to_string())?;
-    sqlite::get_item(&conn, &id)
-        .map_err(|e| e.to_string())?
-        .ok_or_else(|| "Запись не найдена.".into())
+    let item = {
+        let conn = state.db.lock().map_err(|e| e.to_string())?;
+        if sqlite::get_item(&conn, &id)
+            .map_err(|e| e.to_string())?
+            .is_none()
+        {
+            return Err("Запись не найдена.".into());
+        }
+        sqlite::update_item_tags(&conn, &id, &tags).map_err(|e| e.to_string())?;
+        sqlite::get_item(&conn, &id)
+            .map_err(|e| e.to_string())?
+            .ok_or_else(|| "Запись не найдена.".to_string())?
+    };
+    storage::sync_if_enabled(state.inner()).await;
+    Ok(item)
 }
 
 #[tauri::command]
-pub fn update_memory_body(
+pub async fn update_memory_body(
     state: State<'_, AppState>,
     id: String,
     body: String,
 ) -> Result<MemoryItem, String> {
-    let conn = state.db.lock().map_err(|e| e.to_string())?;
-    if sqlite::get_item(&conn, &id)
-        .map_err(|e| e.to_string())?
-        .is_none()
-    {
-        return Err("Запись не найдена.".into());
-    }
-    sqlite::update_item_body(&conn, &id, &body).map_err(|e| e.to_string())?;
-    sqlite::get_item(&conn, &id)
-        .map_err(|e| e.to_string())?
-        .ok_or_else(|| "Запись не найдена.".into())
+    let item = {
+        let conn = state.db.lock().map_err(|e| e.to_string())?;
+        if sqlite::get_item(&conn, &id)
+            .map_err(|e| e.to_string())?
+            .is_none()
+        {
+            return Err("Запись не найдена.".into());
+        }
+        sqlite::update_item_body(&conn, &id, &body).map_err(|e| e.to_string())?;
+        sqlite::get_item(&conn, &id)
+            .map_err(|e| e.to_string())?
+            .ok_or_else(|| "Запись не найдена.".to_string())?
+    };
+    storage::sync_if_enabled(state.inner()).await;
+    Ok(item)
 }
 
 #[tauri::command]
 pub async fn delete_memory_file(state: State<'_, AppState>, file_id: String) -> Result<(), String> {
-    let rel = {
+    let paths = {
         let conn = state.db.lock().map_err(|e| e.to_string())?;
-        sqlite::delete_file(&conn, &file_id)
+        let file = sqlite::get_file(&conn, &file_id)
             .map_err(|e| e.to_string())?
-            .ok_or_else(|| "Файл не найден.".to_string())?
+            .ok_or_else(|| "Файл не найден.".to_string())?;
+        sqlite::remember_deleted(&conn, "file", &file_id, &chrono::Utc::now().to_rfc3339())
+            .map_err(|e| e.to_string())?;
+        sqlite::delete_file(&conn, &file_id).map_err(|e| e.to_string())?;
+        [file.rel_path, file.remote_path]
     };
-    let _ = storage::remove_stored_bytes(state.inner(), &rel).await;
+    for rel in paths {
+        if !rel.is_empty() {
+            let _ = storage::remove_stored_bytes(state.inner(), &rel).await;
+        }
+    }
+    storage::sync_if_enabled(state.inner()).await;
     Ok(())
 }
 
 #[tauri::command]
-pub fn move_memory_file(
+pub async fn move_memory_file(
     state: State<'_, AppState>,
     file_id: String,
     memory_id: String,
 ) -> Result<(), String> {
-    let conn = state.db.lock().map_err(|e| e.to_string())?;
-    if sqlite::get_file(&conn, &file_id)
-        .map_err(|e| e.to_string())?
-        .is_none()
     {
-        return Err("Файл не найден.".into());
+        let conn = state.db.lock().map_err(|e| e.to_string())?;
+        if sqlite::get_file(&conn, &file_id)
+            .map_err(|e| e.to_string())?
+            .is_none()
+        {
+            return Err("Файл не найден.".into());
+        }
+        if sqlite::get_item(&conn, &memory_id)
+            .map_err(|e| e.to_string())?
+            .is_none()
+        {
+            return Err("Запись не найдена.".into());
+        }
+        let existing = sqlite::list_files_for_memory(&conn, &memory_id).map_err(|e| e.to_string())?;
+        if existing.iter().any(|file| file.id == file_id) {
+            return Ok(());
+        }
+        if existing.len() >= 40 {
+            return Err("В записи слишком много файлов.".into());
+        }
+        sqlite::set_file_memory_id(&conn, &file_id, &memory_id).map_err(|e| e.to_string())?;
     }
-    if sqlite::get_item(&conn, &memory_id)
-        .map_err(|e| e.to_string())?
-        .is_none()
-    {
-        return Err("Запись не найдена.".into());
-    }
-    let existing = sqlite::list_files_for_memory(&conn, &memory_id).map_err(|e| e.to_string())?;
-    if existing.iter().any(|file| file.id == file_id) {
-        return Ok(());
-    }
-    if existing.len() >= 40 {
-        return Err("В записи слишком много файлов.".into());
-    }
-    sqlite::set_file_memory_id(&conn, &file_id, &memory_id).map_err(|e| e.to_string())?;
+    storage::sync_if_enabled(state.inner()).await;
     Ok(())
 }
 
@@ -233,12 +272,16 @@ pub async fn attach_memory_files(
         prepared.push(storage::store_attachment(state.inner(), item).await?);
     }
 
-    let conn = state.db.lock().map_err(|e| e.to_string())?;
-    let mut saved = Vec::with_capacity(prepared.len());
-    for stored_file in &prepared {
-        let file = sqlite::insert_file(&conn, stored_file, None, None).map_err(|e| e.to_string())?;
-        sqlite::set_file_memory_id(&conn, &file.id, &memory_id).map_err(|e| e.to_string())?;
-        saved.push(file);
-    }
+    let saved = {
+        let conn = state.db.lock().map_err(|e| e.to_string())?;
+        let mut saved = Vec::with_capacity(prepared.len());
+        for stored_file in &prepared {
+            let file = sqlite::insert_file(&conn, stored_file, None, None).map_err(|e| e.to_string())?;
+            sqlite::set_file_memory_id(&conn, &file.id, &memory_id).map_err(|e| e.to_string())?;
+            saved.push(file);
+        }
+        saved
+    };
+    storage::sync_if_enabled(state.inner()).await;
     Ok(saved)
 }

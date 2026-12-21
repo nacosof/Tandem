@@ -10,7 +10,7 @@ import {
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { useNavigate } from "react-router-dom";
 import { createChat, deleteChat, getChatMessages, listChats } from "../../shared/api/chats";
-import { askMemory, chatMemory, listMemory, prepareChatAttachments } from "../../shared/api/memory";
+import { askMemory, chatMemory, listMemory, prepareChatAttachments, syncMemory } from "../../shared/api/memory";
 import {
   clearProvider,
   listProviders,
@@ -198,7 +198,9 @@ export function AskPage() {
 
   useEffect(() => {
     let alive = true;
-    listMemory()
+    syncMemory()
+      .catch(() => undefined)
+      .then(() => listMemory())
       .then((list) => {
         if (alive) setGraphItems(list);
       })

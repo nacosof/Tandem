@@ -72,6 +72,7 @@ pub async fn capture_memory(
         }
     }
 
+    storage::sync_if_enabled(state.inner()).await;
     Ok(memory)
 }
 

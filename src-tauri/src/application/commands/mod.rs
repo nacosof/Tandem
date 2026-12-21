@@ -31,5 +31,5 @@ pub use settings::{get_settings, set_model, set_preferences};
 pub use storage::{
     clear_storage_settings, get_storage_location, get_storage_settings, move_files_to_s3,
     pick_storage_folder, reset_storage_location, save_storage_settings, set_storage_location,
-    test_storage_settings,
+    sync_memory, test_storage_settings,
 };

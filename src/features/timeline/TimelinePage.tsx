@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { listMemory, listMemoryFiles, readStoredFile } from "../../shared/api/memory";
+import { listMemory, listMemoryFiles, readStoredFile, syncMemory } from "../../shared/api/memory";
 import type { MemoryItem } from "../../shared/api/types";
 import { useT } from "../../shared/i18n/useT";
 import { itemTags, tagMark } from "../../shared/memoryTags";
@@ -30,7 +30,9 @@ export function TimelinePage() {
   useEffect(() => {
     let alive = true;
     setLoading(true);
-    listMemory()
+    syncMemory()
+      .catch(() => undefined)
+      .then(() => listMemory())
       .then((list) => {
         if (!alive) return;
         setItems(list);

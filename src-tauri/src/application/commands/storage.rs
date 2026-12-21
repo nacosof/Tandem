@@ -11,7 +11,7 @@ pub fn get_storage_settings(state: State<'_, AppState>) -> Result<S3Settings, St
 }
 
 #[tauri::command]
-pub fn save_storage_settings(
+pub async fn save_storage_settings(
     state: State<'_, AppState>,
     settings: S3Settings,
 ) -> Result<S3Settings, String> {
@@ -19,9 +19,20 @@ pub fn save_storage_settings(
     if settings.enabled && !settings.configured() {
         return Err("Чтобы хранить файлы в S3, укажи S3 URL, название бакета, регион, ключ и секрет.".into());
     }
+    {
+        let conn = state.db.lock().map_err(|e| e.to_string())?;
+        storage::save_s3(&conn, &settings)?;
+    }
+    if settings.enabled {
+        storage::sync_catalog(state.inner()).await?;
+    }
     let conn = state.db.lock().map_err(|e| e.to_string())?;
-    storage::save_s3(&conn, &settings)?;
     storage::read_s3(&conn)
+}
+
+#[tauri::command]
+pub async fn sync_memory(state: State<'_, AppState>) -> Result<(), String> {
+    storage::sync_catalog(state.inner()).await
 }
 
 #[tauri::command]
@@ -77,6 +88,7 @@ pub async fn move_files_to_s3(state: State<'_, AppState>) -> Result<StorageMoveR
         moved += 1;
     }
 
+    storage::sync_if_enabled(state.inner()).await;
     Ok(StorageMoveResult { moved, missing })
 }
 

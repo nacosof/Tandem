@@ -7,6 +7,7 @@ import {
   deleteMemoryFile,
   listMemory,
   listMemoryFiles,
+  syncMemory,
   moveMemoryFile,
   prepareChatAttachments,
   renameMemory,
@@ -108,6 +109,7 @@ export function MemoryPage() {
 
   async function reload(preferId?: string | null) {
     try {
+      await syncMemory().catch(() => undefined);
       const list = await listMemory();
       setItems(list);
       setError(null);

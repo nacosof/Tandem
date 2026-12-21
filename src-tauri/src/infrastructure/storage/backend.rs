@@ -97,16 +97,30 @@ pub async fn store_attachment(
     Ok(file)
 }
 
-pub async fn read_stored_bytes(state: &AppState, rel_path: &str) -> Result<Vec<u8>, String> {
+pub async fn read_stored_bytes_with_remote(
+    state: &AppState,
+    rel_path: &str,
+    remote_path: &str,
+) -> Result<Vec<u8>, String> {
     if let Some(key) = rel_path.strip_prefix(S3_PREFIX) {
-        let config = load_s3(state)?;
-        if !config.configured() {
-            return Err("Файл лежит в S3, но подключение не настроено.".into());
-        }
-        return s3::get_object(&config, key).await;
+        return read_s3_bytes(state, key).await;
     }
-    fs::read(state.attachments_dir()?.join(rel_path))
-        .map_err(|e| format!("Не удалось прочитать файл: {e}"))
+    let local = state.attachments_dir()?.join(rel_path);
+    if local.exists() {
+        return fs::read(&local).map_err(|e| format!("Не удалось прочитать файл: {e}"));
+    }
+    if let Some(key) = remote_path.strip_prefix(S3_PREFIX) {
+        return read_s3_bytes(state, key).await;
+    }
+    Err("Не удалось прочитать файл.".into())
+}
+
+async fn read_s3_bytes(state: &AppState, key: &str) -> Result<Vec<u8>, String> {
+    let config = load_s3(state)?;
+    if !config.configured() {
+        return Err("Файл лежит в S3, но подключение не настроено.".into());
+    }
+    s3::get_object(&config, key).await
 }
 
 pub async fn remove_stored_bytes(state: &AppState, rel_path: &str) -> Result<(), String> {
