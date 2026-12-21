@@ -8,6 +8,7 @@ import {
   useState,
 } from "react";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
+import { useNavigate } from "react-router-dom";
 import { createChat, deleteChat, getChatMessages, listChats } from "../../shared/api/chats";
 import { askMemory, chatMemory, listMemory, prepareChatAttachments } from "../../shared/api/memory";
 import {
@@ -53,6 +54,7 @@ const ACTIVE_CHAT_KEY = "mmc.activeChatId";
 
 export function AskPage() {
   const t = useT();
+  const navigate = useNavigate();
   const { open: settingsOpen, openSettings } = useSettingsModal();
   const { open: captureOpen, memoryEpoch } = useCaptureModal();
   const [mode, setMode] = useState<Mode>("search");
@@ -538,14 +540,22 @@ export function AskPage() {
                   <ul>
                     {result.items.map((item) => (
                       <li key={item.id}>
-                        <strong>{item.title}</strong>
-                        <span>{tagsText(item)}</span>
+                        <button
+                          type="button"
+                          className="ask-result-open"
+                          onClick={() => navigate(`/memory?id=${encodeURIComponent(item.id)}`)}
+                        >
+                          <strong>{item.title}</strong>
+                          <span>{tagsText(item)}</span>
+                          <em>{t("ask.openFolder")}</em>
+                        </button>
                       </li>
                     ))}
                   </ul>
                 )}
               </div>
               <IconDelete
+                className="ask-result-close"
                 aria-label={t("title.close")}
                 title={t("title.close")}
                 onClick={() => setResult(null)}

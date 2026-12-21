@@ -29,29 +29,6 @@
   line-height: 1.4;
 }
 
-.filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  justify-content: flex-end;
-}
-
-.filters button {
-  border: 1px solid var(--line);
-  background: transparent;
-  color: var(--muted);
-  border-radius: 999px;
-  padding: 6px 11px;
-  font-size: 12px;
-  cursor: pointer;
-}
-
-.filters button[aria-pressed="true"] {
-  border-color: var(--accent);
-  color: var(--accent);
-  background: var(--accent-soft);
-}
-
 .timeline-feed {
   overflow: auto;
   padding: 8px 24px 24px;

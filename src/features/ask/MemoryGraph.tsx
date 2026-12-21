@@ -65,13 +65,13 @@ const PALETTES: Record<ThemeId, GraphPalette> = {
   mono: {
     kind: {
       note: "#f2f2f2",
-      chat: "#d6d6d6",
-      idea: "#b8b8b8",
-      doc: "#969696",
-      link: "#747474",
-      voice: "#555555",
-      photo: "#3a3a3a",
-      vault: "#1f1f1f",
+      chat: "#e2e2e2",
+      idea: "#d2d2d2",
+      doc: "#c2c2c2",
+      link: "#b2b2b2",
+      voice: "#a2a2a2",
+      photo: "#929292",
+      vault: "#828282",
     },
     core: "#ffffff",
     edge: "#ececec",
@@ -132,7 +132,8 @@ export function MemoryGraph({ dimmed = false, settings, onOpenCluster }: Props) 
   const focusedRef = useRef<number | null>(null);
   const hoveredRef = useRef<number | null>(null);
   const dimmedRef = useRef(dimmed);
-  const paletteRef = useRef<GraphPalette>(PALETTES[theme]);
+  const themeRef = useRef(theme);
+  themeRef.current = theme;
   const dragId = useRef<number | null>(null);
   const dragMoved = useRef(false);
   const panRef = useRef<{ x: number; y: number; cx: number; cy: number } | null>(null);
@@ -146,9 +147,12 @@ export function MemoryGraph({ dimmed = false, settings, onOpenCluster }: Props) 
   }, [dimmed]);
 
   useEffect(() => {
-    paletteRef.current = PALETTES[theme];
     schedulePaint();
   }, [theme]);
+
+  useEffect(() => {
+    schedulePaint();
+  });
 
   useEffect(() => {
     let alive = true;
@@ -302,7 +306,7 @@ export function MemoryGraph({ dimmed = false, settings, onOpenCluster }: Props) 
         const pa = toScreen(a.x, a.y);
         const pb = toScreen(b.x, b.y);
         if (!inView(pa.x, pa.y) && !inView(pb.x, pb.y)) continue;
-        const palette = paletteRef.current;
+        const palette = PALETTES[themeRef.current];
         ctx.strokeStyle = linked
           ? hexAlpha(palette.core, dimmedRef.current ? 0.2 : 0.88)
           : hexAlpha(palette.edge, dimmedRef.current ? 0.03 : focusSet ? 0.03 : 0.09);
@@ -327,8 +331,9 @@ export function MemoryGraph({ dimmed = false, settings, onOpenCluster }: Props) 
       const inFocus = focusSet ? focusSet.has(node.id) : true;
       const active = node.id === hover || node.id === focus || node.id < 0;
       const faded = Boolean(focusSet && !inFocus);
-      const palette = paletteRef.current;
-      const color = node.id < 0 ? palette.core : tagColor(palette, node.kind);
+      const palette = PALETTES[themeRef.current];
+      const color =
+        node.id < 0 || active ? palette.core : tagColor(palette, node.kind);
 
       ctx.globalAlpha = dimmedRef.current ? 0.18 : faded ? 0.14 : 1;
       ctx.fillStyle = color;
@@ -381,7 +386,7 @@ export function MemoryGraph({ dimmed = false, settings, onOpenCluster }: Props) 
         const x = item.x;
         const y = item.y - tip - boxH * 0.5 - 3 * dpr;
 
-        const labels = paletteRef.current;
+        const labels = PALETTES[themeRef.current];
         ctx.globalAlpha = focusSet && showLabels && !inFocus ? 0.28 : 1;
         ctx.fillStyle = hexAlpha(labels.labelBg, prefer ? 0.9 : 0.76);
         const left = x - boxW / 2;

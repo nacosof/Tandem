@@ -7,26 +7,173 @@ use crate::state::AppState;
 use tauri::State;
 
 #[tauri::command]
-pub fn ask_memory(state: State<'_, AppState>, query: String) -> Result<AskResult, String> {
+pub async fn ask_memory(state: State<'_, AppState>, query: String) -> Result<AskResult, String> {
     let query = query.trim().to_string();
     if query.is_empty() {
         return Err("Введите запрос к памяти.".into());
     }
 
-    let conn = state.db.lock().map_err(|e| e.to_string())?;
-    let items = sqlite::search_items(&conn, &query).map_err(|e| e.to_string())?;
+    let (matched, catalog, provider) = {
+        let conn = state.db.lock().map_err(|e| e.to_string())?;
+        let matched = sqlite::search_items(&conn, &query).map_err(|e| e.to_string())?;
+        let catalog = sqlite::list_items(&conn, None).map_err(|e| e.to_string())?;
+        let provider = active_provider(&conn)?;
+        (matched, catalog, provider)
+    };
 
-    let answer = if items.is_empty() {
+    let fallback = if matched.is_empty() {
         format!("Ничего не нашлось по «{query}».")
     } else {
-        format!("Найдено записей: {}.", items.len())
+        format!("Найдено записей: {}.", matched.len())
+    };
+
+    let Some((meta, config)) = provider else {
+        return Ok(AskResult {
+            query,
+            answer: fallback,
+            items: matched,
+        });
+    };
+
+    let context_items = if catalog.len() <= 24 {
+        catalog
+    } else if matched.is_empty() {
+        catalog.into_iter().take(24).collect()
+    } else {
+        matched.clone()
+    };
+
+    let context = if context_items.is_empty() {
+        "В памяти пока нет записей.".to_string()
+    } else {
+        context_items
+            .iter()
+            .map(|item| {
+                let body: String = plain_memory_body(&item.body).chars().take(500).collect();
+                format!(
+                    "- id={} | {} | теги: {} | {}",
+                    item.id,
+                    item.title,
+                    if item.tags.trim().is_empty() {
+                        "нет"
+                    } else {
+                        item.tags.as_str()
+                    },
+                    body
+                )
+            })
+            .collect::<Vec<_>>()
+            .join("\n")
+    };
+
+    let messages = vec![
+        ChatMessage {
+            role: "system".into(),
+            content: "Ты помогаешь искать по личной памяти. Ответь на запрос пользователя по записям ниже.\n\
+                      Если подходящих записей нет, скажи об этом прямо и ничего не выдумывай.\n\
+                      Отвечай на языке пользователя.\n\
+                      Последней строкой напиши IDS: и через запятую id подходящих записей, либо IDS: none."
+                .into(),
+            images: Vec::new(),
+        },
+        ChatMessage {
+            role: "user".into(),
+            content: format!("Запрос: {query}\n\nПамять:\n{context}"),
+            images: Vec::new(),
+        },
+    ];
+
+    let raw = llm::chat_completion(&meta, &config, &messages).await?;
+    let (answer, ids) = split_search_answer(&raw);
+    let items = if ids.is_empty() {
+        matched
+    } else {
+        let mut picked = Vec::new();
+        for id in ids {
+            if let Some(item) = context_items.iter().find(|item| item.id == id) {
+                picked.push(item.clone());
+            }
+        }
+        if picked.is_empty() {
+            matched
+        } else {
+            picked
+        }
     };
 
     Ok(AskResult {
         query,
-        answer,
+        answer: if answer.is_empty() { fallback } else { answer },
         items,
     })
+}
+
+fn active_provider(
+    conn: &rusqlite::Connection,
+) -> Result<Option<(crate::domain::provider::ProviderMeta, crate::domain::provider::ProviderConfig)>, String>
+{
+    let Some(active_id) = sqlite::get_active_provider_id(conn).map_err(|e| e.to_string())? else {
+        return Ok(None);
+    };
+    let Some(meta) = find_meta(&active_id) else {
+        return Ok(None);
+    };
+    let config = sqlite::get_config(conn, &active_id).map_err(|e| e.to_string())?;
+    if meta.key_required && config.api_key.trim().is_empty() {
+        return Ok(None);
+    }
+    Ok(Some((meta, config)))
+}
+
+fn plain_memory_body(body: &str) -> String {
+    let trimmed = body.trim();
+    if !trimmed.starts_with('{') {
+        return body.to_string();
+    }
+    let Ok(value) = serde_json::from_str::<serde_json::Value>(trimmed) else {
+        return body.to_string();
+    };
+    let Some(nodes) = value.get("nodes").and_then(|nodes| nodes.as_array()) else {
+        return body.to_string();
+    };
+    nodes
+        .iter()
+        .filter_map(|node| {
+            if node.get("type").and_then(|kind| kind.as_str()) != Some("text") {
+                return None;
+            }
+            node.get("value")
+                .and_then(|value| value.as_str())
+                .map(str::trim)
+                .filter(|value| !value.is_empty())
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+fn split_search_answer(raw: &str) -> (String, Vec<String>) {
+    let mut answer_lines = Vec::new();
+    let mut ids = Vec::new();
+    for line in raw.lines() {
+        let trimmed = line.trim();
+        if let Some(rest) = trimmed
+            .strip_prefix("IDS:")
+            .or_else(|| trimmed.strip_prefix("ids:"))
+        {
+            if rest.trim().eq_ignore_ascii_case("none") {
+                continue;
+            }
+            ids.extend(
+                rest.split(|ch: char| ch == ',' || ch.is_whitespace())
+                    .map(str::trim)
+                    .filter(|id| !id.is_empty())
+                    .map(str::to_string),
+            );
+            continue;
+        }
+        answer_lines.push(line);
+    }
+    (answer_lines.join("\n").trim().to_string(), ids)
 }
 
 #[tauri::command]

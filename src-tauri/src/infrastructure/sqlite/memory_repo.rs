@@ -50,21 +50,68 @@ pub fn list_items(
 }
 
 pub fn search_items(conn: &Connection, query: &str) -> Result<Vec<MemoryItem>, rusqlite::Error> {
-    let q = format!("%{}%", query.trim());
-    let mut stmt = conn.prepare(
-        "SELECT id, kind, title, body, created_at, related, tags
-         FROM memory_items
-         WHERE title LIKE ?1 COLLATE NOCASE
-            OR body LIKE ?1 COLLATE NOCASE
-            OR related LIKE ?1 COLLATE NOCASE
-            OR tags LIKE ?1 COLLATE NOCASE
-         ORDER BY created_at DESC
-         LIMIT 20",
-    )?;
-    let rows = stmt
-        .query_map(params![q], map_item)?
-        .collect::<Result<Vec<_>, _>>()?;
-    Ok(rows)
+    let tokens = search_tokens(query);
+    if tokens.is_empty() {
+        return Ok(Vec::new());
+    }
+
+    let mut scored = list_items(conn, None)?
+        .into_iter()
+        .filter_map(|item| {
+            let hay = format!(
+                "{} {} {} {}",
+                item.title,
+                plain_body(&item.body),
+                item.tags,
+                item.related
+            )
+            .to_lowercase();
+            let hits = tokens.iter().filter(|token| hay.contains(token.as_str())).count();
+            (hits > 0).then_some((hits, item))
+        })
+        .collect::<Vec<_>>();
+
+    scored.sort_by(|left, right| right.0.cmp(&left.0));
+    Ok(scored.into_iter().map(|(_, item)| item).take(20).collect())
+}
+
+fn search_tokens(query: &str) -> Vec<String> {
+    query
+        .split(|ch: char| !ch.is_alphanumeric())
+        .map(|part| part.trim().to_lowercase())
+        .filter(|part| part.chars().count() >= 2)
+        .collect()
+}
+
+fn plain_body(body: &str) -> String {
+    let trimmed = body.trim();
+    if !trimmed.starts_with('{') {
+        return body.to_string();
+    }
+    let Ok(value) = serde_json::from_str::<serde_json::Value>(trimmed) else {
+        return body.to_string();
+    };
+    let Some(nodes) = value.get("nodes").and_then(|nodes| nodes.as_array()) else {
+        return body.to_string();
+    };
+    let texts = nodes
+        .iter()
+        .filter_map(|node| {
+            if node.get("type").and_then(|kind| kind.as_str()) != Some("text") {
+                return None;
+            }
+            node.get("value")
+                .and_then(|value| value.as_str())
+                .map(str::trim)
+                .filter(|value| !value.is_empty())
+                .map(str::to_string)
+        })
+        .collect::<Vec<_>>();
+    if texts.is_empty() {
+        String::new()
+    } else {
+        texts.join("\n")
+    }
 }
 
 pub fn get_item(conn: &Connection, id: &str) -> Result<Option<MemoryItem>, rusqlite::Error> {

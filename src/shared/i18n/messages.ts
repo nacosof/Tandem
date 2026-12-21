@@ -58,6 +58,7 @@ export type MessageKey =
   | "ask.addApi"
   | "ask.thinking"
   | "ask.searching"
+  | "ask.openFolder"
   | "ask.deleteChat"
   | "ask.createChatFailed"
   | "ask.newChat"
@@ -246,6 +247,7 @@ const ru: Record<MessageKey, string> = {
   "ask.addApi": "Добавить API",
   "ask.thinking": "Думаю",
   "ask.searching": "Ищу",
+  "ask.openFolder": "Перейти",
   "ask.deleteChat": "Удалить",
   "ask.createChatFailed": "Не удалось создать чат.",
   "ask.newChat": "Новый чат",
@@ -435,6 +437,7 @@ const en: Record<MessageKey, string> = {
   "ask.addApi": "Add API",
   "ask.thinking": "Thinking",
   "ask.searching": "Searching",
+  "ask.openFolder": "Open",
   "ask.deleteChat": "Delete",
   "ask.createChatFailed": "Could not create chat.",
   "ask.newChat": "New chat",

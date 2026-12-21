@@ -20,7 +20,6 @@ import {
 import { ensureMedia, peekMedia } from "./mediaCache";
 import {
   PHOTO_SIZE,
-  TEXT_WIDTH,
   addTextNode,
   loadCanvas,
   serializeCanvas,
@@ -790,7 +789,11 @@ export function NoteCanvas({
                 nodeEls.current[node.id] = el;
               }}
               className={`memory-free-node is-text${isActive ? " is-active" : " is-plain"}${isSelected ? " is-selected" : ""}`}
-              style={{ left: node.x, top: node.y, width: node.w || TEXT_WIDTH }}
+              style={{
+                left: node.x,
+                top: node.y,
+                maxWidth: `max(120px, calc(100% - ${Math.max(0, node.x)}px - 16px))`,
+              }}
               onPointerDown={(event) => startDrag(node, event)}
               onContextMenu={(event) => onTextContextMenu(node.id, event)}
             >

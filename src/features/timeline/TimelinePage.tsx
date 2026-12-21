@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { listMemory, listMemoryFiles, readStoredFile } from "../../shared/api/memory";
 import type { MemoryItem } from "../../shared/api/types";
 import { useT } from "../../shared/i18n/useT";
-import { collectTags, itemHasTag, itemTags, tagMark } from "../../shared/memoryTags";
+import { itemTags, tagMark } from "../../shared/memoryTags";
 import { canvasPlainText } from "../memory/noteBlocks";
 import { usePreferences } from "../../shared/preferences/PreferencesProvider";
 import { useCaptureModal } from "../capture/CaptureModalContext";
@@ -22,27 +22,10 @@ export function TimelinePage() {
   const navigate = useNavigate();
   const { locale } = usePreferences();
   const { memoryEpoch } = useCaptureModal();
-  const [filter, setFilter] = useState("all");
   const [items, setItems] = useState<MemoryItem[]>([]);
   const [previews, setPreviews] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
-
-  const filters = useMemo(
-    () => [
-      { id: "all", label: t("timeline.all") },
-      ...collectTags(items).map((tag) => ({
-        id: tag,
-        label: tagMark(tag, t),
-      })),
-    ],
-    [items, t],
-  );
-
-  const visible = useMemo(
-    () => (filter === "all" ? items : items.filter((item) => itemHasTag(item, filter))),
-    [items, filter],
-  );
 
   useEffect(() => {
     let alive = true;
@@ -72,7 +55,7 @@ export function TimelinePage() {
 
     async function loadPreviews() {
       const next: Record<string, string> = {};
-      const candidates = visible.slice(0, 60);
+      const candidates = items.slice(0, 60);
       await Promise.all(
         candidates.map(async (item) => {
           try {
@@ -101,18 +84,18 @@ export function TimelinePage() {
       alive = false;
       for (const url of urls) URL.revokeObjectURL(url);
     };
-  }, [visible]);
+  }, [items]);
 
   const groups = useMemo(() => {
     const map = new Map<string, MemoryItem[]>();
-    for (const item of visible) {
+    for (const item of items) {
       const key = relativeDay(item.createdAt, locale, t);
       const list = map.get(key) ?? [];
       list.push(item);
       map.set(key, list);
     }
     return Array.from(map.entries());
-  }, [visible, locale, t]);
+  }, [items, locale, t]);
 
   return (
     <section className="timeline-page">
@@ -120,18 +103,6 @@ export function TimelinePage() {
         <div>
           <h1>{t("timeline.title")}</h1>
           <p>{t("timeline.subtitle")}</p>
-        </div>
-        <div className="filters" role="group" aria-label={t("timeline.filters")}>
-          {filters.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              aria-pressed={filter === item.id}
-              onClick={() => setFilter(item.id)}
-            >
-              {item.label}
-            </button>
-          ))}
         </div>
       </header>
 
