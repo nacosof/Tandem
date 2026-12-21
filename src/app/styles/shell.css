@@ -43,9 +43,16 @@
   width: 10px;
 }
 
-.title-bar.is-macos .title-bar-mac-leading .title-bar-action {
-  width: 32px;
+.title-bar.is-macos .title-bar-mac-leading .title-bar-action.is-panel {
+  width: 28px;
   transform: translateY(1px);
+}
+
+.title-bar-action.is-panel {
+  align-self: center;
+  width: 28px;
+  height: 26px;
+  border-radius: 6px;
 }
 
 [data-theme="paper"] .title-bar-logo {

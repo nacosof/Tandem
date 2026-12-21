@@ -12,6 +12,7 @@ use application::commands::{
     prepare_chat_attachments, read_stored_file, rename_memory, reset_storage_location,
     save_provider, save_storage_settings, set_active_provider, set_model, set_preferences,
     set_storage_location, test_provider, test_storage_settings, update_memory_body,
+    update_memory_tags,
 };
 use infrastructure::storage::{migrate_legacy_db, resolve_root, AppPaths};
 use state::AppState;
@@ -55,6 +56,7 @@ pub fn run() {
             delete_memory,
             rename_memory,
             update_memory_body,
+            update_memory_tags,
             attach_memory_files,
             delete_memory_file,
             move_memory_file,

@@ -18,7 +18,8 @@ pub fn open(path: &Path) -> Result<Connection, rusqlite::Error> {
             title TEXT NOT NULL,
             body TEXT NOT NULL DEFAULT '',
             created_at TEXT NOT NULL,
-            related TEXT NOT NULL DEFAULT ''
+            related TEXT NOT NULL DEFAULT '',
+            tags TEXT NOT NULL DEFAULT ''
         );
 
         CREATE INDEX IF NOT EXISTS idx_memory_created_at ON memory_items(created_at DESC);

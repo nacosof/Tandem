@@ -3,9 +3,10 @@ import { useNavigate } from "react-router-dom";
 import { listMemory, listMemoryFiles, readStoredFile } from "../../shared/api/memory";
 import type { MemoryItem } from "../../shared/api/types";
 import { useT } from "../../shared/i18n/useT";
+import { collectTags, itemHasTag, itemTags, tagMark } from "../../shared/memoryTags";
 import { usePreferences } from "../../shared/preferences/PreferencesProvider";
 import { useCaptureModal } from "../capture/CaptureModalContext";
-import { KIND_KEYS, relativeDay, timeOfDay } from "./format";
+import { relativeDay, timeOfDay } from "./format";
 
 function cleanBody(body: string) {
   return body
@@ -27,23 +28,25 @@ export function TimelinePage() {
   const [loading, setLoading] = useState(true);
 
   const filters = useMemo(
-    () =>
-      [
-        { id: "all", label: t("timeline.all") },
-        { id: "idea", label: t("timeline.ideas") },
-        { id: "chat", label: t("timeline.chats") },
-        { id: "doc", label: t("timeline.docs") },
-        { id: "photo", label: t("kind.photo") },
-        { id: "note", label: t("kind.note") },
-        { id: "vault", label: t("kind.vault") },
-      ] as const,
-    [t],
+    () => [
+      { id: "all", label: t("timeline.all") },
+      ...collectTags(items).map((tag) => ({
+        id: tag,
+        label: tagMark(tag, t),
+      })),
+    ],
+    [items, t],
+  );
+
+  const visible = useMemo(
+    () => (filter === "all" ? items : items.filter((item) => itemHasTag(item, filter))),
+    [items, filter],
   );
 
   useEffect(() => {
     let alive = true;
     setLoading(true);
-    listMemory(filter === "all" ? undefined : filter)
+    listMemory()
       .then((list) => {
         if (!alive) return;
         setItems(list);
@@ -60,7 +63,7 @@ export function TimelinePage() {
     return () => {
       alive = false;
     };
-  }, [filter, memoryEpoch]);
+  }, [memoryEpoch]);
 
   useEffect(() => {
     let alive = true;
@@ -68,7 +71,7 @@ export function TimelinePage() {
 
     async function loadPreviews() {
       const next: Record<string, string> = {};
-      const candidates = items.slice(0, 60);
+      const candidates = visible.slice(0, 60);
       await Promise.all(
         candidates.map(async (item) => {
           try {
@@ -97,18 +100,18 @@ export function TimelinePage() {
       alive = false;
       for (const url of urls) URL.revokeObjectURL(url);
     };
-  }, [items]);
+  }, [visible]);
 
   const groups = useMemo(() => {
     const map = new Map<string, MemoryItem[]>();
-    for (const item of items) {
+    for (const item of visible) {
       const key = relativeDay(item.createdAt, locale, t);
       const list = map.get(key) ?? [];
       list.push(item);
       map.set(key, list);
     }
     return Array.from(map.entries());
-  }, [items, locale, t]);
+  }, [visible, locale, t]);
 
   return (
     <section className="timeline-page">
@@ -141,11 +144,12 @@ export function TimelinePage() {
             <div className="day-list">
               {dayItems.map((item) => {
                 const text = cleanBody(item.body);
+                const tags = itemTags(item);
                 return (
                   <button
                     type="button"
                     className="tl-item is-button"
-                    data-kind={item.kind}
+                    data-kind={tags[0] ?? "vault"}
                     key={item.id}
                     onClick={() => navigate(`/memory?id=${encodeURIComponent(item.id)}`)}
                   >
@@ -154,7 +158,7 @@ export function TimelinePage() {
                       <time dateTime={item.createdAt}>{timeOfDay(item.createdAt, locale)}</time>
                     </div>
                     <div className="kind">
-                      {KIND_KEYS[item.kind] ? t(KIND_KEYS[item.kind]) : item.kind}
+                      {tags.map((tag) => tagMark(tag, t)).join(", ")}
                     </div>
                     {previews[item.id] ? (
                       <img className="tl-photo" src={previews[item.id]} alt={item.title} />

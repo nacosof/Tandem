@@ -23,13 +23,22 @@ type MutableNode = GraphNodeDto & {
 };
 
 type GraphPalette = {
-  kind: Record<GraphKind, string>;
+  kind: Record<string, string>;
   core: string;
   edge: string;
   labelBg: string;
   labelInk: string;
   labelMuted: string;
 };
+
+function tagColor(palette: GraphPalette, kind: string) {
+  const known = palette.kind[kind];
+  if (known) return known;
+  let hash = 0;
+  for (let i = 0; i < kind.length; i += 1) hash = (hash * 31 + kind.charCodeAt(i)) >>> 0;
+  const swatches = Object.values(palette.kind);
+  return swatches[hash % Math.max(swatches.length, 1)] ?? palette.core;
+}
 
 const MIN_ZOOM = 0.06;
 const MAX_ZOOM = 40;
@@ -319,7 +328,7 @@ export function MemoryGraph({ dimmed = false, settings, onOpenCluster }: Props) 
       const active = node.id === hover || node.id === focus || node.id < 0;
       const faded = Boolean(focusSet && !inFocus);
       const palette = paletteRef.current;
-      const color = node.id < 0 ? palette.core : palette.kind[node.kind];
+      const color = node.id < 0 ? palette.core : tagColor(palette, node.kind);
 
       ctx.globalAlpha = dimmedRef.current ? 0.18 : faded ? 0.14 : 1;
       ctx.fillStyle = color;

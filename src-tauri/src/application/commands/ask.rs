@@ -143,7 +143,14 @@ pub async fn chat_memory(
                 let body: String = item.body.chars().take(600).collect();
                 format!(
                     "- [{}] {} ({})\n  {}",
-                    item.kind, item.title, item.created_at, body
+                    if item.tags.trim().is_empty() {
+                        item.kind.as_str()
+                    } else {
+                        item.tags.as_str()
+                    },
+                    item.title,
+                    item.created_at,
+                    body
                 )
             })
             .collect::<Vec<_>>()

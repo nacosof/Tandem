@@ -67,6 +67,38 @@
   border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
 }
 
+.capture-title {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--bg) 70%, var(--surface));
+  color: var(--ink);
+  padding: 10px 12px;
+  font: inherit;
+  font-size: 14px;
+  outline: none;
+}
+
+.capture-title:focus {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+}
+
+.capture-tags {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--bg) 70%, var(--surface));
+  color: var(--ink);
+  padding: 10px 12px;
+  font: inherit;
+  font-size: 13px;
+  outline: none;
+}
+
+.capture-tags:focus {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+}
+
 .capture-kinds {
   display: flex;
   flex-wrap: wrap;

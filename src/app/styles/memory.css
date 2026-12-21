@@ -1,39 +1,14 @@
 .memory-page {
   height: 100%;
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   min-height: 0;
-}
-
-.memory-top {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 22px 24px 14px;
-}
-
-.memory-top h1 {
-  margin: 0;
-  font-family: var(--brand);
-  font-size: 24px;
-  font-weight: 500;
-  letter-spacing: -0.02em;
-}
-
-.memory-top p {
-  margin: 6px 0 0;
-  color: var(--muted);
-  font-size: 13px;
-  max-width: 42ch;
-  line-height: 1.4;
 }
 
 .memory-library {
   min-height: 0;
   display: grid;
   grid-template-columns: 220px minmax(0, 1fr);
-  border-top: 1px solid var(--line);
 }
 
 .memory-side {
@@ -119,9 +94,49 @@
 
 .memory-main {
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   min-height: 0;
   background: var(--surface);
+}
+
+.memory-main.is-dragover {
+  outline: 1px solid color-mix(in srgb, var(--accent) 55%, var(--line));
+  outline-offset: -1px;
+  background: color-mix(in srgb, var(--accent) 8%, var(--surface));
+}
+
+.memory-main-head {
+  border-bottom: 1px solid var(--line);
+}
+
+.memory-tags-input {
+  display: block;
+  width: calc(100% - 36px);
+  margin: 10px 16px 0 20px;
+  border: 0;
+  border-bottom: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  padding: 2px 0 14px;
+  outline: none;
+}
+
+.memory-tags-input:focus {
+  color: var(--ink);
+  border-bottom-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+}
+
+.memory-tags-input:disabled {
+  opacity: 0.6;
+}
+
+.memory-drop-hint {
+  margin: 0;
+  padding: 0 20px 10px;
+  color: var(--accent);
+  font-size: 12px;
 }
 
 .memory-main-top {
@@ -129,8 +144,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 14px 16px 12px 20px;
-  border-bottom: 1px solid var(--line);
+  padding: 14px 16px 0 20px;
 }
 
 .memory-title-input {
@@ -349,6 +363,7 @@
 }
 
 .memory-free-node.is-media {
+  --fold: 8px;
   cursor: grab;
 }
 
@@ -359,6 +374,129 @@
 .memory-free-node.is-media .memory-note-media-wrap {
   width: 100%;
   height: 100%;
+}
+
+.memory-free-node.is-media.is-resizing {
+  z-index: 7;
+  cursor: inherit;
+}
+
+.memory-free-fold {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  z-index: 4;
+}
+
+.memory-free-fold.is-nw {
+  top: 0;
+  left: 0;
+  cursor: nwse-resize;
+}
+
+.memory-free-fold.is-ne {
+  top: 0;
+  right: 0;
+  cursor: nesw-resize;
+}
+
+.memory-free-fold.is-sw {
+  bottom: 0;
+  left: 0;
+  cursor: nesw-resize;
+}
+
+.memory-free-fold.is-se {
+  right: 0;
+  bottom: 0;
+  cursor: nwse-resize;
+}
+
+.memory-free-fold::before,
+.memory-free-fold::after {
+  content: "";
+  position: absolute;
+  width: var(--fold);
+  height: var(--fold);
+  opacity: 0;
+  transition: opacity 120ms ease, width 160ms ease, height 160ms ease;
+}
+
+.memory-free-fold:hover,
+.memory-free-fold.is-active {
+  --fold: 11px;
+}
+
+.memory-free-fold:hover::before,
+.memory-free-fold:hover::after,
+.memory-free-fold.is-active::before,
+.memory-free-fold.is-active::after {
+  opacity: 1;
+}
+
+.memory-free-fold.is-ne::before,
+.memory-free-fold.is-ne::after {
+  top: 0;
+  right: 0;
+}
+
+.memory-free-fold.is-nw::before,
+.memory-free-fold.is-nw::after {
+  top: 0;
+  left: 0;
+}
+
+.memory-free-fold.is-se::before,
+.memory-free-fold.is-se::after {
+  right: 0;
+  bottom: 0;
+}
+
+.memory-free-fold.is-sw::before,
+.memory-free-fold.is-sw::after {
+  left: 0;
+  bottom: 0;
+}
+
+.memory-free-fold.is-ne::before {
+  clip-path: polygon(0 0, 100% 0, 100% 100%);
+  background: var(--surface);
+}
+
+.memory-free-fold.is-ne::after {
+  clip-path: polygon(0 0, 100% 100%, 0 100%);
+}
+
+.memory-free-fold.is-nw::before {
+  clip-path: polygon(0 0, 100% 0, 0 100%);
+  background: var(--surface);
+}
+
+.memory-free-fold.is-nw::after {
+  clip-path: polygon(100% 0, 100% 100%, 0 100%);
+}
+
+.memory-free-fold.is-se::before {
+  clip-path: polygon(100% 0, 100% 100%, 0 100%);
+  background: var(--surface);
+}
+
+.memory-free-fold.is-se::after {
+  clip-path: polygon(0 0, 100% 0, 0 100%);
+}
+
+.memory-free-fold.is-sw::before {
+  clip-path: polygon(0 0, 0 100%, 100% 100%);
+  background: var(--surface);
+}
+
+.memory-free-fold.is-sw::after {
+  clip-path: polygon(0 0, 100% 0, 100% 100%);
+}
+
+.memory-free-fold::after {
+  background: linear-gradient(135deg, #f4f1ea 0%, #d8d2c8 58%, #b7b1a8 100%);
+  box-shadow: -1px 1px 3px color-mix(in srgb, #000 34%, transparent);
 }
 
 .memory-free-node.is-file {
@@ -805,6 +943,22 @@
   font-size: 13px;
   line-height: 1.45;
   color: var(--muted);
+}
+
+.memory-edit-input {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  padding: 8px 10px;
+  outline: none;
+}
+
+.memory-edit-input:focus {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
 }
 
 .confirm-actions {

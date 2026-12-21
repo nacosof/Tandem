@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { DragEvent, MouseEvent as ReactMouseEvent, useEffect, useMemo, useRef, useState } from "react";
+import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { useSearchParams } from "react-router-dom";
 import {
   attachMemoryFiles,
@@ -7,18 +8,21 @@ import {
   listMemory,
   listMemoryFiles,
   moveMemoryFile,
+  prepareChatAttachments,
   renameMemory,
   updateMemoryBody,
+  updateMemoryTags,
   type StoredFileDto,
 } from "../../shared/api/memory";
 import { notifyMemoryChanged } from "../../shared/api/memoryEvents";
-import type { MemoryItem } from "../../shared/api/types";
-import type { MessageKey } from "../../shared/i18n/messages";
+import type { ChatAttachment, MemoryItem } from "../../shared/api/types";
 import { useT } from "../../shared/i18n/useT";
+import { formatTagsInput, itemTags, tagLabel, tagsText } from "../../shared/memoryTags";
 import { ConfirmDialog } from "../../shared/ui/ConfirmDialog";
-import { IconFolder, IconTrash } from "../../shared/ui/icons";
-import { ALL_KINDS } from "../ask/graphSettings";
+import { TagInput } from "../../shared/ui/TagInput";
+import { IconFolder } from "../../shared/ui/icons";
 import {
+  collectFromDataTransfer,
   collectFromFileList,
   type PendingAttachment,
   revokeAll,
@@ -45,9 +49,8 @@ function fileKind(file: StoredFileDto) {
 
 export function MemoryPage() {
   const t = useT();
-  const { memoryEpoch, lastCapturedId, bumpMemory } = useCaptureModal();
+  const { open: captureOpen, memoryEpoch, lastCapturedId, bumpMemory } = useCaptureModal();
   const [params, setParams] = useSearchParams();
-  const [filter, setFilter] = useState("all");
   const [query, setQuery] = useState("");
   const [items, setItems] = useState<MemoryItem[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(params.get("id"));
@@ -55,7 +58,7 @@ export function MemoryPage() {
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
-  const [titleDraft, setTitleDraft] = useState("");
+  const [dragOver, setDragOver] = useState(false);
   const [bodyDraft, setBodyDraft] = useState("");
   const bodyDraftRef = useRef("");
   const filesRef = useRef<StoredFileDto[]>([]);
@@ -65,7 +68,16 @@ export function MemoryPage() {
   const [canvasRev, setCanvasRev] = useState(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const addFilesRef = useRef<(list: FileList | File[] | null) => Promise<void>>(async () => {});
+  const attachDroppedRef = useRef<(attachments: ChatAttachment[]) => Promise<void>>(async () => {});
+  const selectedIdRef = useRef(selectedId);
+  const filesReadyRef = useRef(false);
+  const captureOpenRef = useRef(captureOpen);
+  const dragDepth = useRef(0);
+  const pendingDropRef = useRef<ChatAttachment[] | null>(null);
   const dropPointRef = useRef<DropPoint | null>(null);
+  selectedIdRef.current = selectedId;
+  filesReadyRef.current = filesReady;
+  captureOpenRef.current = captureOpen;
   const quietSaveTimerRef = useRef<number | null>(null);
   const quietSavingRef = useRef(false);
   const quietDirtyRef = useRef(false);
@@ -85,22 +97,17 @@ export function MemoryPage() {
     | { kind: "files"; ids: string[] }
     | null
   >(null);
-
-  const filters = useMemo(
-    () =>
-      [
-        { id: "all", label: t("memory.all") },
-        ...ALL_KINDS.map((kind) => ({
-          id: kind,
-          label: t(`kind.${kind}` as MessageKey),
-        })),
-      ] as const,
-    [t],
-  );
+  const [folderMenu, setFolderMenu] = useState<{ id: string; x: number; y: number } | null>(null);
+  const [folderEdit, setFolderEdit] = useState<{
+    kind: "rename" | "tags";
+    id: string;
+    value: string;
+  } | null>(null);
+  const folderMenuRef = useRef<HTMLDivElement>(null);
 
   async function reload(preferId?: string | null) {
     try {
-      const list = await listMemory(filter === "all" ? undefined : filter);
+      const list = await listMemory();
       setItems(list);
       setError(null);
       setSelectedId((cur) => {
@@ -117,7 +124,7 @@ export function MemoryPage() {
 
   useEffect(() => {
     void reload();
-  }, [filter]);
+  }, []);
 
   useEffect(() => {
     if (memoryEpoch === 0) return;
@@ -134,7 +141,6 @@ export function MemoryPage() {
       writeFiles([]);
       setFilesReady(false);
       setLightboxIndex(null);
-      setTitleDraft("");
       writeBodyDraft("");
       return;
     }
@@ -173,13 +179,25 @@ export function MemoryPage() {
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return items;
+    if (q.startsWith("#")) {
+      const tagQueries = q
+        .replace(/^#+/, "")
+        .split(/[,;#\s]+/)
+        .map((part) => part.trim())
+        .filter(Boolean);
+      if (tagQueries.length === 0) return items;
+      return items.filter((item) =>
+        tagQueries.every((tagQuery) =>
+          itemTags(item).some(
+            (tag) => tag.includes(tagQuery) || tagLabel(tag, t).toLowerCase().includes(tagQuery),
+          ),
+        ),
+      );
+    }
     return items.filter(
-      (item) =>
-        item.title.toLowerCase().includes(q) ||
-        item.body.toLowerCase().includes(q) ||
-        item.kind.toLowerCase().includes(q),
+      (item) => item.title.toLowerCase().includes(q) || item.body.toLowerCase().includes(q),
     );
-  }, [items, query]);
+  }, [items, query, t]);
 
   const selected = items.find((item) => item.id === selectedId) ?? null;
   const selectedBodyId = selected?.id ?? null;
@@ -190,7 +208,6 @@ export function MemoryPage() {
     filesRef.current = [];
     setFiles([]);
     setFilesReady(false);
-    setTitleDraft(selected?.title ?? "");
     const nextBody = selected ? sanitizeNoteBody(selected.body) : "";
     bodyDraftRef.current = nextBody;
     setBodyDraft(nextBody);
@@ -208,11 +225,6 @@ export function MemoryPage() {
   useEffect(() => {
     prefetchMedia(mediaFiles.map((file) => file.id));
   }, [mediaFiles]);
-
-  useEffect(() => {
-    if (!selected) return;
-    setTitleDraft(selected.title);
-  }, [selected?.id, selected?.title]);
 
   useEffect(() => {
     if (!selected) return;
@@ -238,25 +250,52 @@ export function MemoryPage() {
     }
   }
 
-  async function commitTitle() {
-    if (!selected || busyId) return;
-    const next = titleDraft.trim();
-    if (!next) {
-      setTitleDraft(selected.title);
-      setError(t("memory.titleEmpty"));
+  async function saveFolderEdit() {
+    if (!folderEdit || busyId) return;
+    const item = items.find((entry) => entry.id === folderEdit.id);
+    if (!item) {
+      setFolderEdit(null);
       return;
     }
-    if (next === selected.title) return;
-    setBusyId(selected.id);
+    if (folderEdit.kind === "rename") {
+      const next = folderEdit.value.trim();
+      if (!next) {
+        setError(t("memory.titleEmpty"));
+        return;
+      }
+      if (next === item.title) {
+        setFolderEdit(null);
+        return;
+      }
+      setBusyId(item.id);
+      setError(null);
+      try {
+        const updated = await renameMemory(item.id, next);
+        setItems((prev) => prev.map((entry) => (entry.id === updated.id ? updated : entry)));
+        setFolderEdit(null);
+        bumpMemory(updated.id);
+        notifyMemoryChanged();
+      } catch (err) {
+        setError(err instanceof Error ? err.message : String(err));
+      } finally {
+        setBusyId(null);
+      }
+      return;
+    }
+    const next = folderEdit.value.trim();
+    if (next === tagsText(item)) {
+      setFolderEdit(null);
+      return;
+    }
+    setBusyId(item.id);
     setError(null);
     try {
-      const updated = await renameMemory(selected.id, next);
-      setItems((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
-      setTitleDraft(updated.title);
+      const updated = await updateMemoryTags(item.id, next);
+      setItems((prev) => prev.map((entry) => (entry.id === updated.id ? updated : entry)));
+      setFolderEdit(null);
       bumpMemory(updated.id);
       notifyMemoryChanged();
     } catch (err) {
-      setTitleDraft(selected.title);
       setError(err instanceof Error ? err.message : String(err));
     } finally {
       setBusyId(null);
@@ -321,18 +360,57 @@ export function MemoryPage() {
     };
   }, []);
 
-  async function onAddFiles(list: FileList | File[] | null) {
-    if (!selected || attachingRef.current || !list || list.length === 0) return;
+  useEffect(() => {
+    if (!folderMenu) return;
+    function onPointerDown(event: PointerEvent) {
+      if (folderMenuRef.current?.contains(event.target as Node)) return;
+      setFolderMenu(null);
+    }
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") setFolderMenu(null);
+    }
+    window.addEventListener("pointerdown", onPointerDown);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("pointerdown", onPointerDown);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [folderMenu]);
+
+  useEffect(() => {
+    if (!folderEdit) return;
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape" && !busyId) setFolderEdit(null);
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [folderEdit, busyId]);
+
+  function onFolderContextMenu(id: string, event: ReactMouseEvent) {
+    event.preventDefault();
+    event.stopPropagation();
+    const pad = 8;
+    const width = 200;
+    const height = 120;
+    const x = Math.min(event.clientX, window.innerWidth - width - pad);
+    const y = Math.min(event.clientY, window.innerHeight - height - pad);
+    setFolderMenu({ id, x: Math.max(pad, x), y: Math.max(pad, y) });
+  }
+
+  async function attachToSelected(attachments: ChatAttachment[]) {
+    const memoryId = selectedIdRef.current;
+    if (!memoryId || attachingRef.current || attachments.length === 0) return;
     attachingRef.current = true;
-    setBusyId(selected.id);
+    setBusyId(memoryId);
     setError(null);
-    let pending: PendingAttachment[] = [];
     try {
       const currentFiles = filesRef.current;
-      pending = await collectFromFileList(list, currentFiles.length);
-      if (pending.length === 0) return;
-      const attached = await attachMemoryFiles(selected.id, toChatAttachments(pending));
-      const nextFiles = await listMemoryFiles(selected.id);
+      if (currentFiles.length + attachments.length > 40) {
+        setError(t("ask.attachTooMany"));
+        return;
+      }
+      const attached = await attachMemoryFiles(memoryId, attachments);
+      const nextFiles = await listMemoryFiles(memoryId);
       const addedIds =
         attached.length > 0
           ? attached.map((file) => file.id)
@@ -351,11 +429,11 @@ export function MemoryPage() {
       writeFiles(nextFiles);
       setFilesReady(true);
       writeBodyDraft(nextBody);
-      await updateMemoryBody(selected.id, nextBody);
+      await updateMemoryBody(memoryId, nextBody);
       setItems((prev) =>
-        prev.map((item) => (item.id === selected.id ? { ...item, body: nextBody } : item)),
+        prev.map((item) => (item.id === memoryId ? { ...item, body: nextBody } : item)),
       );
-      bumpMemory(selected.id);
+      bumpMemory(memoryId);
       notifyMemoryChanged();
     } catch (err) {
       const raw = err instanceof Error ? err.message : String(err);
@@ -364,14 +442,145 @@ export function MemoryPage() {
       else if (raw.startsWith("FILE_TOO_LARGE:")) setError(t("ask.attachFileTooLarge"));
       else setError(raw);
     } finally {
-      revokeAll(pending);
       attachingRef.current = false;
       setBusyId(null);
       if (fileInputRef.current) fileInputRef.current.value = "";
     }
   }
 
+  async function receiveDropped(attachments: ChatAttachment[]) {
+    if (captureOpenRef.current || attachments.length === 0) return;
+    if (!selectedIdRef.current) {
+      setError(t("memory.dropNeedFolder"));
+      return;
+    }
+    if (!filesReadyRef.current) {
+      pendingDropRef.current = attachments;
+      return;
+    }
+    await attachToSelected(attachments);
+  }
+
+  async function onAddFiles(list: FileList | File[] | null) {
+    if (!selectedIdRef.current || attachingRef.current || !list || list.length === 0) return;
+    let pending: PendingAttachment[] = [];
+    try {
+      pending = await collectFromFileList(list, filesRef.current.length);
+      await attachToSelected(toChatAttachments(pending));
+    } catch (err) {
+      const raw = err instanceof Error ? err.message : String(err);
+      if (raw === "TOO_MANY") setError(t("ask.attachTooMany"));
+      else if (raw.startsWith("IMAGE_TOO_LARGE:")) setError(t("ask.attachImageTooLarge"));
+      else if (raw.startsWith("FILE_TOO_LARGE:")) setError(t("ask.attachFileTooLarge"));
+      else setError(raw);
+    } finally {
+      revokeAll(pending);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  }
+
   addFilesRef.current = onAddFiles;
+  attachDroppedRef.current = receiveDropped;
+
+  useEffect(() => {
+    if (!filesReady || !pendingDropRef.current) return;
+    const pending = pendingDropRef.current;
+    pendingDropRef.current = null;
+    void attachDroppedRef.current(pending);
+  }, [filesReady, selectedId]);
+
+  useEffect(() => {
+    let alive = true;
+    let unlisten: (() => void) | undefined;
+    if (!("__TAURI_INTERNALS__" in window)) return;
+
+    void getCurrentWebview()
+      .onDragDropEvent((event) => {
+        if (!alive || captureOpenRef.current) return;
+        const payload = event.payload;
+        if (payload.type === "enter" || payload.type === "over") {
+          setDragOver(true);
+          return;
+        }
+        if (payload.type === "leave") {
+          setDragOver(false);
+          return;
+        }
+        if (payload.type !== "drop") return;
+        setDragOver(false);
+        const room = 40 - filesRef.current.length;
+        if (room <= 0) {
+          setError(t("ask.attachTooMany"));
+          return;
+        }
+        void prepareChatAttachments(payload.paths, room)
+          .then((prepared) => {
+            if (!alive) return;
+            void attachDroppedRef.current(prepared);
+          })
+          .catch((err) => {
+            if (!alive) return;
+            const raw = err instanceof Error ? err.message : String(err);
+            if (raw === "TOO_MANY") setError(t("ask.attachTooMany"));
+            else if (raw.startsWith("IMAGE_TOO_LARGE:")) setError(t("ask.attachImageTooLarge"));
+            else if (raw.startsWith("FILE_TOO_LARGE:")) setError(t("ask.attachFileTooLarge"));
+            else setError(raw);
+          });
+      })
+      .then((fn) => {
+        if (!alive) {
+          fn();
+          return;
+        }
+        unlisten = fn;
+      })
+      .catch(() => undefined);
+
+    return () => {
+      alive = false;
+      setDragOver(false);
+      unlisten?.();
+    };
+  }, [t]);
+
+  function onHtmlDragEnter(event: DragEvent<HTMLElement>) {
+    if (![...event.dataTransfer.types].includes("Files")) return;
+    event.preventDefault();
+    dragDepth.current += 1;
+    setDragOver(true);
+  }
+
+  function onHtmlDragOver(event: DragEvent<HTMLElement>) {
+    if (![...event.dataTransfer.types].includes("Files")) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "copy";
+  }
+
+  function onHtmlDragLeave(event: DragEvent<HTMLElement>) {
+    if (![...event.dataTransfer.types].includes("Files")) return;
+    event.preventDefault();
+    dragDepth.current = Math.max(0, dragDepth.current - 1);
+    if (dragDepth.current === 0) setDragOver(false);
+  }
+
+  async function onHtmlDrop(event: DragEvent<HTMLElement>) {
+    event.preventDefault();
+    dragDepth.current = 0;
+    setDragOver(false);
+    if (captureOpenRef.current) return;
+    if ((event.dataTransfer.files?.length ?? 0) === 0) return;
+    try {
+      const pending = await collectFromDataTransfer(event.dataTransfer, filesRef.current.length);
+      await receiveDropped(toChatAttachments(pending));
+      revokeAll(pending);
+    } catch (err) {
+      const raw = err instanceof Error ? err.message : String(err);
+      if (raw === "TOO_MANY") setError(t("ask.attachTooMany"));
+      else if (raw.startsWith("IMAGE_TOO_LARGE:")) setError(t("ask.attachImageTooLarge"));
+      else if (raw.startsWith("FILE_TOO_LARGE:")) setError(t("ask.attachFileTooLarge"));
+      else setError(raw);
+    }
+  }
 
   useEffect(() => {
     if (!selectedId) return;
@@ -486,26 +695,15 @@ export function MemoryPage() {
   }
 
   return (
-    <section className="memory-page">
-      <header className="memory-top">
-        <div>
-          <h1>{t("memory.title")}</h1>
-          <p>{t("memory.subtitle")}</p>
-        </div>
-        <div className="filters" role="group" aria-label={t("memory.filters")}>
-          {filters.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              aria-pressed={filter === item.id}
-              onClick={() => setFilter(item.id)}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
-      </header>
-
+    <section
+      className="memory-page"
+      onDragEnter={onHtmlDragEnter}
+      onDragOver={onHtmlDragOver}
+      onDragLeave={onHtmlDragLeave}
+      onDrop={(event) => {
+        void onHtmlDrop(event);
+      }}
+    >
       <div className="memory-library">
         <aside className="memory-side">
           <input
@@ -525,64 +723,41 @@ export function MemoryPage() {
                 className={`memory-nav-btn${item.id === selectedId ? " is-active" : ""}`}
                 key={item.id}
                 onClick={() => setSelectedId(item.id)}
+                onContextMenu={(event) => onFolderContextMenu(item.id, event)}
               >
                 <IconFolder />
                 <span>{item.title}</span>
               </button>
             ))}
-            {!error && visible.length === 0 && <p className="empty">{t("memory.empty")}</p>}
+            {!error && visible.length === 0 && (
+              <p className="empty">{query.trim() ? t("memory.searchEmpty") : t("memory.empty")}</p>
+            )}
           </nav>
         </aside>
 
-        <div className="memory-main" aria-label={t("memory.detail")}>
+        <div
+          className={`memory-main${dragOver ? " is-dragover" : ""}`}
+          aria-label={t("memory.detail")}
+        >
+          <input
+            ref={fileInputRef}
+            type="file"
+            multiple
+            hidden
+            onChange={(event) => onAddFiles(event.target.files)}
+          />
           {selected ? (
             <>
-              <div className="memory-main-top">
-                <input
-                  className="memory-title-input"
-                  value={titleDraft}
-                  aria-label={t("memory.rename")}
-                  disabled={busyId === selected.id}
-                  onChange={(event) => setTitleDraft(event.target.value)}
-                  onBlur={() => {
-                    void commitTitle();
-                  }}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter") {
-                      event.preventDefault();
-                      (event.target as HTMLInputElement).blur();
-                    }
-                    if (event.key === "Escape") {
-                      setTitleDraft(selected.title);
-                      (event.target as HTMLInputElement).blur();
-                    }
-                  }}
-                />
-                <div className="memory-main-actions">
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    multiple
-                    hidden
-                    onChange={(event) => onAddFiles(event.target.files)}
-                  />
-                  <button
-                    type="button"
-                    className="memory-trash-btn"
-                    aria-label={t("memory.delete")}
-                    title={t("memory.delete")}
-                    disabled={busyId === selected.id}
-                    onClick={() => setConfirm({ kind: "folder", id: selected.id })}
-                  >
-                    <IconTrash />
-                  </button>
-                </div>
-              </div>
               <div className="memory-main-body">
+                {dragOver && <p className="memory-drop-hint">{t("memory.dropHint")}</p>}
                 <NoteCanvas
                   key={`${selected.id}:${canvasRev}`}
                   entryId={selected.id}
-                  text={bodyDraft}
+                  text={
+                    selectedBodyId === bodySourceId
+                      ? bodyDraft
+                      : sanitizeNoteBody(selected.body)
+                  }
                   files={files}
                   filesReady={filesReady}
                   folders={items.map((item) => ({ id: item.id, title: item.title }))}
@@ -614,7 +789,7 @@ export function MemoryPage() {
             </>
           ) : (
             <div className="memory-main-body">
-              <p className="empty">{t("memory.pick")}</p>
+              <p className="empty">{dragOver ? t("memory.dropNeedFolder") : t("memory.pick")}</p>
             </div>
           )}
         </div>
@@ -627,6 +802,118 @@ export function MemoryPage() {
           onClose={() => setLightboxIndex(null)}
           onIndexChange={setLightboxIndex}
         />
+      )}
+
+      {folderMenu && (
+        <div
+          ref={folderMenuRef}
+          className="memory-file-menu"
+          style={{ left: folderMenu.x, top: folderMenu.y }}
+          role="menu"
+        >
+          <button
+            type="button"
+            className="memory-file-menu-item"
+            role="menuitem"
+            onClick={() => {
+              const item = items.find((entry) => entry.id === folderMenu.id);
+              setFolderMenu(null);
+              if (!item) return;
+              setFolderEdit({ kind: "rename", id: item.id, value: item.title });
+            }}
+          >
+            {t("memory.renameFolder")}
+          </button>
+          <button
+            type="button"
+            className="memory-file-menu-item"
+            role="menuitem"
+            onClick={() => {
+              const item = items.find((entry) => entry.id === folderMenu.id);
+              setFolderMenu(null);
+              if (!item) return;
+              setFolderEdit({ kind: "tags", id: item.id, value: formatTagsInput(tagsText(item)) });
+            }}
+          >
+            {t("memory.tags")}
+          </button>
+          <button
+            type="button"
+            className="memory-file-menu-item is-danger"
+            role="menuitem"
+            onClick={() => {
+              const id = folderMenu.id;
+              setFolderMenu(null);
+              setConfirm({ kind: "folder", id });
+            }}
+          >
+            {t("memory.deleteFolder")}
+          </button>
+        </div>
+      )}
+
+      {folderEdit && (
+        <div className="confirm-overlay" role="presentation">
+          <button
+            type="button"
+            className="confirm-backdrop"
+            aria-label={t("memory.cancel")}
+            disabled={busyId != null}
+            onClick={() => {
+              if (busyId) return;
+              setFolderEdit(null);
+            }}
+          />
+          <form
+            className="confirm-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="folder-edit-title"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void saveFolderEdit();
+            }}
+          >
+            <h2 id="folder-edit-title">
+              {folderEdit.kind === "rename" ? t("memory.renameFolder") : t("memory.tags")}
+            </h2>
+            {folderEdit.kind === "tags" ? (
+              <TagInput
+                className="memory-edit-input"
+                value={folderEdit.value}
+                autoFocus
+                aria-label={t("memory.tags")}
+                placeholder={t("memory.tagsPlaceholder")}
+                disabled={busyId != null}
+                onChange={(value) => setFolderEdit((cur) => (cur ? { ...cur, value } : cur))}
+              />
+            ) : (
+              <input
+                className="memory-edit-input"
+                value={folderEdit.value}
+                autoFocus
+                aria-label={t("memory.rename")}
+                disabled={busyId != null}
+                onChange={(event) =>
+                  setFolderEdit((cur) => (cur ? { ...cur, value: event.target.value } : cur))
+                }
+              />
+            )}
+            <div className="confirm-actions">
+              <button
+                type="button"
+                className="confirm-btn"
+                disabled={busyId != null}
+                onClick={() => setFolderEdit(null)}
+              >
+                {t("memory.cancel")}
+              </button>
+              <button type="submit" className="confirm-btn is-primary" disabled={busyId != null}>
+                {t("memory.save")}
+              </button>
+            </div>
+          </form>
+        </div>
       )}
 
       <ConfirmDialog

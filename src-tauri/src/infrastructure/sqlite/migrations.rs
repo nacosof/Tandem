@@ -1,6 +1,6 @@
 use rusqlite::{params, Connection, OptionalExtension};
 
-const LATEST: u32 = 2;
+const LATEST: u32 = 3;
 
 pub fn run(conn: &Connection) -> Result<(), rusqlite::Error> {
     conn.execute_batch(
@@ -18,6 +18,7 @@ pub fn run(conn: &Connection) -> Result<(), rusqlite::Error> {
         match version {
             1 => migrate_v1(conn)?,
             2 => migrate_v2(conn)?,
+            3 => migrate_v3(conn)?,
             _ => {}
         }
         set_version(conn, version)?;
@@ -81,6 +82,18 @@ fn migrate_v2(conn: &Connection) -> Result<(), rusqlite::Error> {
     let _ = conn.execute("ALTER TABLE stored_files ADD COLUMN memory_id TEXT", []);
     conn.execute_batch(
         "CREATE INDEX IF NOT EXISTS idx_stored_files_memory_id ON stored_files(memory_id);",
+    )?;
+    Ok(())
+}
+
+fn migrate_v3(conn: &Connection) -> Result<(), rusqlite::Error> {
+    let _ = conn.execute(
+        "ALTER TABLE memory_items ADD COLUMN tags TEXT NOT NULL DEFAULT ''",
+        [],
+    );
+    conn.execute(
+        "UPDATE memory_items SET tags = kind WHERE trim(tags) = ''",
+        [],
     )?;
     Ok(())
 }

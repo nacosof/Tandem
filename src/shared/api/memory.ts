@@ -34,6 +34,10 @@ export function updateMemoryBody(id: string, body: string) {
   return invoke<MemoryItem>("update_memory_body", { id, body });
 }
 
+export function updateMemoryTags(id: string, tags: string) {
+  return invoke<MemoryItem>("update_memory_tags", { id, tags });
+}
+
 export function attachMemoryFiles(memoryId: string, attachments: ChatAttachment[]) {
   return invoke<StoredFileDto[]>("attach_memory_files", {
     memoryId,
@@ -93,6 +97,7 @@ export function captureMemory(input: {
   body: string;
   title?: string | null;
   kind?: string | null;
+  tags?: string | null;
   attachments?: ChatAttachment[];
 }) {
   return invoke<MemoryItem>("capture_memory", {
@@ -100,6 +105,7 @@ export function captureMemory(input: {
       body: input.body,
       title: input.title ?? null,
       kind: input.kind ?? null,
+      tags: input.tags ?? null,
       attachments: input.attachments ?? [],
     },
   });

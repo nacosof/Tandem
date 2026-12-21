@@ -5,6 +5,7 @@ export type MemoryItem = {
   body: string;
   createdAt: string;
   related: string;
+  tags: string;
 };
 
 export type AskResult = {

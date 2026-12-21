@@ -27,17 +27,24 @@ pub async fn capture_memory(
         .as_deref()
         .map(str::trim)
         .filter(|value| !value.is_empty())
-        .map(str::to_string);
+        .map(|value| value.chars().take(96).collect());
 
     let heuristic_kind = heuristic_kind(&composed, &input.attachments);
-    let (kind, title) = resolve_meta(
+    let (_kind, title) = resolve_meta(
         &state,
         &composed,
-        forced_kind,
-        heuristic_kind,
+        forced_kind.clone(),
+        heuristic_kind.clone(),
         title_hint,
     )
     .await?;
+    let tags = input
+        .tags
+        .as_deref()
+        .map(crate::domain::memory::normalize_tags)
+        .filter(|value| !value.is_empty())
+        .or_else(|| forced_kind.clone())
+        .unwrap_or(heuristic_kind);
 
     let mut stored_files = Vec::with_capacity(input.attachments.len());
     for item in &input.attachments {
@@ -46,11 +53,12 @@ pub async fn capture_memory(
 
     let memory = MemoryItem {
         id: uuid::Uuid::new_v4().to_string(),
-        kind,
+        kind: "vault".into(),
         title,
         body: composed,
         created_at: Utc::now().to_rfc3339(),
         related: String::new(),
+        tags,
     };
 
     {

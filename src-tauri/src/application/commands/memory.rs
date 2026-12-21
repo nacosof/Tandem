@@ -80,13 +80,15 @@ pub async fn delete_memory(state: State<'_, AppState>, id: String) -> Result<(),
 
 #[tauri::command]
 pub fn add_memory(state: State<'_, AppState>, item: NewMemoryItem) -> Result<MemoryItem, String> {
+    let tags = crate::domain::memory::normalize_tags(&item.kind);
     let memory = MemoryItem {
         id: uuid::Uuid::new_v4().to_string(),
-        kind: item.kind,
+        kind: "vault".into(),
         title: item.title,
         body: item.body,
         created_at: Utc::now().to_rfc3339(),
         related: item.related,
+        tags: if tags.is_empty() { "vault".into() } else { tags },
     };
     let conn = state.db.lock().map_err(|e| e.to_string())?;
     sqlite::insert_item(&conn, &memory).map_err(|e| e.to_string())?;
@@ -112,6 +114,26 @@ pub fn rename_memory(
         return Err("Запись не найдена.".into());
     }
     sqlite::rename_item(&conn, &id, &title).map_err(|e| e.to_string())?;
+    sqlite::get_item(&conn, &id)
+        .map_err(|e| e.to_string())?
+        .ok_or_else(|| "Запись не найдена.".into())
+}
+
+#[tauri::command]
+pub fn update_memory_tags(
+    state: State<'_, AppState>,
+    id: String,
+    tags: String,
+) -> Result<MemoryItem, String> {
+    let tags = crate::domain::memory::normalize_tags(&tags);
+    let conn = state.db.lock().map_err(|e| e.to_string())?;
+    if sqlite::get_item(&conn, &id)
+        .map_err(|e| e.to_string())?
+        .is_none()
+    {
+        return Err("Запись не найдена.".into());
+    }
+    sqlite::update_item_tags(&conn, &id, &tags).map_err(|e| e.to_string())?;
     sqlite::get_item(&conn, &id)
         .map_err(|e| e.to_string())?
         .ok_or_else(|| "Запись не найдена.".into())

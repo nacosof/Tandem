@@ -16,6 +16,7 @@ pub use graph::memory_graph;
 pub use memory::{
     add_memory, attach_memory_files, delete_memory, delete_memory_file, get_memory, list_memory,
     list_memory_files, move_memory_file, read_stored_file, rename_memory, update_memory_body,
+    update_memory_tags,
 };
 pub use providers::{
     clear_provider, get_active_provider, list_provider_models, list_providers, save_provider,

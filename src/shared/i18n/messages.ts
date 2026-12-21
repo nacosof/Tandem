@@ -88,8 +88,10 @@ export type MessageKey =
   | "memory.filters"
   | "memory.all"
   | "memory.search"
+  | "memory.searchEmpty"
   | "memory.detail"
   | "memory.delete"
+  | "memory.deleteFolder"
   | "memory.files"
   | "memory.pick"
   | "memory.noBody"
@@ -97,6 +99,8 @@ export type MessageKey =
   | "memory.prevPhoto"
   | "memory.nextPhoto"
   | "memory.rename"
+  | "memory.renameFolder"
+  | "memory.save"
   | "memory.addFiles"
   | "memory.titleEmpty"
   | "memory.note"
@@ -122,6 +126,11 @@ export type MessageKey =
   | "memory.forwardPick"
   | "memory.forwardEmpty"
   | "memory.forwardBack"
+  | "memory.tags"
+  | "memory.tagsPlaceholder"
+  | "memory.dropNeedFolder"
+  | "memory.dropHint"
+  | "memory.resizePhoto"
   | "kind.idea"
   | "kind.chat"
   | "kind.doc"
@@ -135,8 +144,11 @@ export type MessageKey =
   | "capture.title"
   | "capture.hint"
   | "capture.placeholder"
+  | "capture.folderName"
   | "capture.kind"
   | "capture.kindAuto"
+  | "capture.tags"
+  | "capture.tagsPlaceholder"
   | "capture.save"
   | "capture.saving"
   | "capture.saved"
@@ -247,12 +259,12 @@ const ru: Record<MessageKey, string> = {
   "ask.graph": "Граф",
   "ask.graphOverview": "Обзор",
   "ask.graphNetwork": "Сеть",
-  "ask.graphTypes": "Типы",
+  "ask.graphTypes": "Теги",
   "ask.graphAll": "Все",
   "timeline.title": "Timeline",
   "timeline.empty": "Пока пусто. Добавь первую запись.",
   "timeline.subtitle": "История добавлений по дням.",
-  "timeline.filters": "Тип записей",
+  "timeline.filters": "Теги",
   "timeline.all": "Все",
   "timeline.ideas": "Идеи",
   "timeline.chats": "Переписки",
@@ -261,11 +273,13 @@ const ru: Record<MessageKey, string> = {
   "memory.title": "Память",
   "memory.empty": "В памяти пока пусто. Добавь первую запись.",
   "memory.subtitle": "Библиотека записей и файлов.",
-  "memory.filters": "Тип записей",
+  "memory.filters": "Теги",
   "memory.all": "Все",
-  "memory.search": "Поиск по памяти…",
+  "memory.search": "Название или #тег…",
+  "memory.searchEmpty": "Ничего не найдено.",
   "memory.detail": "Запись",
   "memory.delete": "Удалить запись",
+  "memory.deleteFolder": "Удалить папку",
   "memory.files": "Файлы",
   "memory.pick": "Выбери запись слева.",
   "memory.noBody": "Без текста.",
@@ -273,6 +287,8 @@ const ru: Record<MessageKey, string> = {
   "memory.prevPhoto": "Предыдущее фото",
   "memory.nextPhoto": "Следующее фото",
   "memory.rename": "Название",
+  "memory.renameFolder": "Переименовать",
+  "memory.save": "Сохранить",
   "memory.addFiles": "Добавить файлы",
   "memory.titleEmpty": "Название не может быть пустым.",
   "memory.note": "Заметка",
@@ -298,6 +314,11 @@ const ru: Record<MessageKey, string> = {
   "memory.forwardPick": "Куда переслать",
   "memory.forwardEmpty": "Нет других папок",
   "memory.forwardBack": "Назад",
+  "memory.tags": "Теги",
+  "memory.tagsPlaceholder": "#фотки #отдых",
+  "memory.dropNeedFolder": "Сначала выбери папку слева.",
+  "memory.dropHint": "Отпусти файлы в эту папку",
+  "memory.resizePhoto": "Изменить размер",
   "kind.idea": "Идея",
   "kind.chat": "Переписка",
   "kind.doc": "Документ",
@@ -308,11 +329,14 @@ const ru: Record<MessageKey, string> = {
   "kind.vault": "Мультипапка",
   "day.today": "Сегодня",
   "day.yesterday": "Вчера",
-  "capture.title": "В память",
-  "capture.hint": "Просто вставь текст или файл. Тип определится сам, если не выбрать.",
+  "capture.title": "Сохранение",
+  "capture.hint": "Сохранится во вкладку Память",
   "capture.placeholder": "Что сохранить…",
+  "capture.folderName": "Название папки",
   "capture.kind": "Тип",
   "capture.kindAuto": "Авто",
+  "capture.tags": "Теги",
+  "capture.tagsPlaceholder": "#фотки #отдых",
   "capture.save": "Сохранить",
   "capture.saving": "Сохраняю…",
   "capture.saved": "Сохранено",
@@ -424,12 +448,12 @@ const en: Record<MessageKey, string> = {
   "ask.graph": "Graph",
   "ask.graphOverview": "Overview",
   "ask.graphNetwork": "Network",
-  "ask.graphTypes": "Types",
+  "ask.graphTypes": "Tags",
   "ask.graphAll": "All",
   "timeline.title": "Timeline",
   "timeline.empty": "Nothing yet. Add the first entry.",
   "timeline.subtitle": "Addition history by day.",
-  "timeline.filters": "Entry types",
+  "timeline.filters": "Tags",
   "timeline.all": "All",
   "timeline.ideas": "Ideas",
   "timeline.chats": "Chats",
@@ -438,11 +462,13 @@ const en: Record<MessageKey, string> = {
   "memory.title": "Memory",
   "memory.empty": "Memory is empty. Add the first entry.",
   "memory.subtitle": "Library of entries and files.",
-  "memory.filters": "Entry types",
+  "memory.filters": "Tags",
   "memory.all": "All",
-  "memory.search": "Search memory…",
+  "memory.search": "Name or #tag…",
+  "memory.searchEmpty": "Nothing found.",
   "memory.detail": "Entry",
   "memory.delete": "Delete entry",
+  "memory.deleteFolder": "Delete folder",
   "memory.files": "Files",
   "memory.pick": "Pick an entry on the left.",
   "memory.noBody": "No text.",
@@ -450,6 +476,8 @@ const en: Record<MessageKey, string> = {
   "memory.prevPhoto": "Previous photo",
   "memory.nextPhoto": "Next photo",
   "memory.rename": "Title",
+  "memory.renameFolder": "Rename",
+  "memory.save": "Save",
   "memory.addFiles": "Add files",
   "memory.titleEmpty": "Title cannot be empty.",
   "memory.note": "Note",
@@ -475,6 +503,11 @@ const en: Record<MessageKey, string> = {
   "memory.forwardPick": "Forward to",
   "memory.forwardEmpty": "No other folders",
   "memory.forwardBack": "Back",
+  "memory.tags": "Tags",
+  "memory.tagsPlaceholder": "#photos #vacation",
+  "memory.dropNeedFolder": "Pick a folder on the left first.",
+  "memory.dropHint": "Drop files into this folder",
+  "memory.resizePhoto": "Resize",
   "kind.idea": "Idea",
   "kind.chat": "Chat",
   "kind.doc": "Document",
@@ -485,11 +518,14 @@ const en: Record<MessageKey, string> = {
   "kind.vault": "Multi folder",
   "day.today": "Today",
   "day.yesterday": "Yesterday",
-  "capture.title": "To memory",
-  "capture.hint": "Just paste text or a file. Type is detected automatically unless you pick one.",
+  "capture.title": "Save",
+  "capture.hint": "This will be saved to the Memory tab.",
   "capture.placeholder": "What to save…",
+  "capture.folderName": "Folder name",
   "capture.kind": "Type",
   "capture.kindAuto": "Auto",
+  "capture.tags": "Tags",
+  "capture.tagsPlaceholder": "#photos #vacation",
   "capture.save": "Save",
   "capture.saving": "Saving…",
   "capture.saved": "Saved",

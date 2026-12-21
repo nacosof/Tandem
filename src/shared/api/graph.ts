@@ -1,14 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 
-export type GraphKind =
-  | "note"
-  | "chat"
-  | "idea"
-  | "doc"
-  | "link"
-  | "voice"
-  | "photo"
-  | "vault";
+export type GraphKind = string;
 
 export type GraphMode = "overview" | "network";
 

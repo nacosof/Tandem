@@ -76,7 +76,7 @@ export function TitleBar({ navCollapsed, onToggleNav }: TitleBarProps) {
   const panelButton = (
     <button
       type="button"
-      className="title-bar-action"
+      className="title-bar-action is-panel"
       title={navCollapsed ? t("title.showPanel") : t("title.hidePanel")}
       aria-label={navCollapsed ? t("title.showPanel") : t("title.hidePanel")}
       onClick={onToggleNav}

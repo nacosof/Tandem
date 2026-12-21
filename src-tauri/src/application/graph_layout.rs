@@ -1,23 +1,12 @@
 use crate::domain::graph::{GraphLinkDto, GraphNodeDto, GraphQuery, MemoryGraphDto};
-use crate::domain::memory::MemoryItem;
-use std::collections::{HashMap, HashSet};
+use crate::domain::memory::{primary_tag, MemoryItem};
+use std::collections::HashMap;
 
 const KINDS: [&str; 8] = [
     "note", "chat", "idea", "doc", "link", "voice", "photo", "vault",
 ];
 const CLUSTER_BASE: i32 = -100;
 const NETWORK_DEFAULT: u32 = 1_500;
-
-const CLUSTER_TITLES: [&str; 8] = [
-    "Заметки",
-    "Чаты",
-    "Идеи",
-    "Документы",
-    "Ссылки",
-    "Голос",
-    "Фото",
-    "Мультипапки",
-];
 
 struct Rng(u32);
 
@@ -33,7 +22,7 @@ impl Rng {
 
 struct Body {
     id: i32,
-    kind_idx: usize,
+    tag: String,
     title: String,
     x: f32,
     y: f32,
@@ -51,40 +40,55 @@ pub fn build_memory_graph(items: &[MemoryItem], query: &GraphQuery) -> MemoryGra
         .focus_kind
         .as_deref()
         .map(str::trim)
-        .filter(|s| !s.is_empty() && KINDS.contains(s));
+        .filter(|s| !s.is_empty())
+        .map(|s| s.to_lowercase());
 
     match query.mode.as_str() {
         "network" => {
             let limit = query.limit.unwrap_or(NETWORK_DEFAULT).clamp(40, 30_000) as usize;
-            build_network(items, &kinds, focus_kind, limit)
+            build_network(items, &kinds, focus_kind.as_deref(), limit)
         }
         _ => build_overview(items, &kinds),
     }
 }
 
-fn resolve_kinds(kinds: Option<&Vec<String>>) -> Vec<usize> {
+fn resolve_kinds(kinds: Option<&Vec<String>>) -> Vec<String> {
     let mut out = Vec::new();
     if let Some(list) = kinds {
         for name in list {
-            if let Some(idx) = KINDS.iter().position(|k| *k == name.as_str()) {
-                if !out.contains(&idx) {
-                    out.push(idx);
-                }
+            let tag = name.trim().to_lowercase();
+            if !tag.is_empty() && !out.contains(&tag) {
+                out.push(tag);
             }
         }
-    }
-    if out.is_empty() {
-        out.extend(0..KINDS.len());
     }
     out
 }
 
-fn kind_idx(kind: &str) -> Option<usize> {
-    KINDS.iter().position(|k| *k == kind)
+fn shows_all(kinds: &[String]) -> bool {
+    kinds.is_empty() || KINDS.iter().all(|kind| kinds.iter().any(|item| item == kind))
 }
 
-fn cluster_id(kind_idx: usize) -> i32 {
-    CLUSTER_BASE - kind_idx as i32
+fn tag_allowed(tag: &str, kinds: &[String]) -> bool {
+    shows_all(kinds) || kinds.iter().any(|item| item == tag)
+}
+
+fn cluster_title(tag: &str) -> String {
+    match tag {
+        "note" => "Заметки".into(),
+        "chat" => "Чаты".into(),
+        "idea" => "Идеи".into(),
+        "doc" => "Документы".into(),
+        "link" => "Ссылки".into(),
+        "voice" => "Голос".into(),
+        "photo" => "Фото".into(),
+        "vault" => "Мультипапки".into(),
+        other => other.to_string(),
+    }
+}
+
+fn cluster_id(index: usize) -> i32 {
+    CLUSTER_BASE - index as i32
 }
 
 fn layout_iterations(n: usize) -> usize {
@@ -97,22 +101,28 @@ fn layout_iterations(n: usize) -> usize {
     }
 }
 
-fn build_overview(items: &[MemoryItem], kinds: &[usize]) -> MemoryGraphDto {
+fn build_overview(items: &[MemoryItem], kinds: &[String]) -> MemoryGraphDto {
     let total = items.len() as u32;
     let world = 2200.0;
     let mid = world * 0.5;
     let mut rng = Rng(12042);
-    let mut counts = vec![0u32; KINDS.len()];
+    let mut tags = Vec::<String>::new();
+    let mut counts = HashMap::<String, u32>::new();
     for item in items {
-        if let Some(idx) = kind_idx(&item.kind) {
-            counts[idx] += 1;
+        let tag = primary_tag(item);
+        if !tag_allowed(&tag, kinds) {
+            continue;
         }
+        if !counts.contains_key(&tag) {
+            tags.push(tag.clone());
+        }
+        *counts.entry(tag).or_insert(0) += 1;
     }
 
     let mut bodies = Vec::new();
     bodies.push(Body {
         id: -1,
-        kind_idx: 1,
+        tag: "vault".into(),
         title: "Память".into(),
         x: mid,
         y: mid,
@@ -125,22 +135,17 @@ fn build_overview(items: &[MemoryItem], kinds: &[usize]) -> MemoryGraphDto {
     });
 
     let mut links: Vec<(i32, i32)> = Vec::new();
-    let active: Vec<usize> = kinds
-        .iter()
-        .copied()
-        .filter(|idx| counts[*idx] > 0)
-        .collect();
 
-    for (i, &kind_idx) in active.iter().enumerate() {
-        let angle = (i as f32 / active.len().max(1) as f32) * std::f32::consts::TAU
+    for (i, tag) in tags.iter().enumerate() {
+        let angle = (i as f32 / tags.len().max(1) as f32) * std::f32::consts::TAU
             + rng.next_f32() * 0.2;
         let dist = 320.0 + rng.next_f32() * 80.0;
-        let count = counts[kind_idx];
+        let count = counts.get(tag).copied().unwrap_or(0);
         let t = (count as f32 / total.max(1) as f32).sqrt();
         bodies.push(Body {
-            id: cluster_id(kind_idx),
-            kind_idx,
-            title: CLUSTER_TITLES[kind_idx].into(),
+            id: cluster_id(i),
+            tag: tag.clone(),
+            title: cluster_title(tag),
             x: mid + angle.cos() * dist,
             y: mid + angle.sin() * dist,
             vx: 0.0,
@@ -150,13 +155,13 @@ fn build_overview(items: &[MemoryItem], kinds: &[usize]) -> MemoryGraphDto {
             cluster: true,
             count,
         });
-        links.push((-1, cluster_id(kind_idx)));
+        links.push((-1, cluster_id(i)));
     }
 
-    for i in 0..active.len() {
-        for j in (i + 1)..active.len() {
+    for i in 0..tags.len() {
+        for j in (i + 1)..tags.len() {
             if rng.next_f32() > 0.45 {
-                links.push((cluster_id(active[i]), cluster_id(active[j])));
+                links.push((cluster_id(i), cluster_id(j)));
             }
         }
     }
@@ -168,23 +173,20 @@ fn build_overview(items: &[MemoryItem], kinds: &[usize]) -> MemoryGraphDto {
 
 fn build_network(
     items: &[MemoryItem],
-    kinds: &[usize],
+    kinds: &[String],
     focus: Option<&str>,
     limit: usize,
 ) -> MemoryGraphDto {
-    let kind_set: HashSet<usize> = if let Some(name) = focus {
-        KINDS
-            .iter()
-            .position(|k| *k == name)
-            .into_iter()
-            .collect()
-    } else {
-        kinds.iter().copied().collect()
-    };
-
     let selected: Vec<&MemoryItem> = items
         .iter()
-        .filter(|item| kind_idx(&item.kind).is_some_and(|idx| kind_set.contains(&idx)))
+        .filter(|item| {
+            let tag = primary_tag(item);
+            if let Some(name) = focus {
+                tag == name
+            } else {
+                tag_allowed(&tag, kinds)
+            }
+        })
         .take(limit)
         .collect();
 
@@ -197,7 +199,7 @@ fn build_network(
     let mut bodies = Vec::with_capacity(take + 1);
     bodies.push(Body {
         id: -1,
-        kind_idx: 1,
+        tag: "vault".into(),
         title: "Память".into(),
         x: mid,
         y: mid,
@@ -213,12 +215,11 @@ fn build_network(
     for (i, item) in selected.iter().enumerate() {
         let id = i as i32;
         id_by_uuid.insert(item.id.as_str(), id);
-        let kind = kind_idx(&item.kind).unwrap_or(0);
         let angle = rng.next_f32() * std::f32::consts::TAU;
         let dist = 160.0 + rng.next_f32() * (world * 0.4);
         bodies.push(Body {
             id,
-            kind_idx: kind,
+            tag: primary_tag(item),
             title: item.title.clone(),
             x: mid + angle.cos() * dist,
             y: mid + angle.sin() * dist,
@@ -246,7 +247,7 @@ fn build_network(
                 }
             }
         }
-        if i + 1 < selected.len() && selected[i].kind == selected[i + 1].kind {
+        if i + 1 < selected.len() && primary_tag(selected[i]) == primary_tag(selected[i + 1]) {
             links.push((id, (i + 1) as i32));
         }
     }
@@ -295,7 +296,7 @@ fn finish(
         .into_iter()
         .map(|b| GraphNodeDto {
             id: b.id,
-            kind: KINDS[b.kind_idx].into(),
+            kind: b.tag,
             title: b.title,
             x: b.x,
             y: b.y,

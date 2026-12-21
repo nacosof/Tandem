@@ -6,18 +6,19 @@ import {
   useRef,
   useState,
 } from "react";
-import { captureMemory } from "../../shared/api/memory";
+import { getCurrentWebview } from "@tauri-apps/api/webview";
+import { captureMemory, prepareChatAttachments } from "../../shared/api/memory";
 import { notifyMemoryChanged } from "../../shared/api/memoryEvents";
 
-import type { MessageKey } from "../../shared/i18n/messages";
 import { useT } from "../../shared/i18n/useT";
 import { IconDelete } from "../../shared/ui/IconDelete";
+import { TagInput } from "../../shared/ui/TagInput";
 import { IconPaperclip } from "../../shared/ui/icons";
-import { ALL_KINDS } from "../ask/graphSettings";
 import {
   collectFromClipboard,
   collectFromDataTransfer,
   collectFromFileList,
+  pendingFromChat,
   PendingAttachment,
   revokeAll,
   revokeAttachment,
@@ -25,13 +26,12 @@ import {
 } from "../ask/attachments";
 import { useCaptureModal } from "./CaptureModalContext";
 
-type KindChoice = "auto" | (typeof ALL_KINDS)[number];
-
 export function CaptureModal() {
   const t = useT();
   const { open, closeCapture, bumpMemory } = useCaptureModal();
+  const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
-  const [kind, setKind] = useState<KindChoice>("auto");
+  const [tags, setTags] = useState("");
   const [attachments, setAttachments] = useState<PendingAttachment[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -39,7 +39,12 @@ export function CaptureModal() {
   const [saved, setSaved] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const dragDepth = useRef(0);
+  const titleRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const attachmentsRef = useRef(attachments);
+  const busyRef = useRef(busy);
+  attachmentsRef.current = attachments;
+  busyRef.current = busy;
 
   useEffect(() => {
     if (!open) return;
@@ -47,7 +52,7 @@ export function CaptureModal() {
       if (event.key === "Escape" && !busy) closeCapture();
     }
     window.addEventListener("keydown", onKeyDown);
-    const id = window.requestAnimationFrame(() => textareaRef.current?.focus());
+    const id = window.requestAnimationFrame(() => titleRef.current?.focus());
     return () => {
       window.removeEventListener("keydown", onKeyDown);
       window.cancelAnimationFrame(id);
@@ -55,9 +60,66 @@ export function CaptureModal() {
   }, [open, busy, closeCapture]);
 
   useEffect(() => {
+    if (!open) return;
+
+    let alive = true;
+    let unlisten: (() => void) | undefined;
+    if (!("__TAURI_INTERNALS__" in window)) return;
+
+    void getCurrentWebview()
+      .onDragDropEvent((event) => {
+        if (!alive || busyRef.current) return;
+        const payload = event.payload;
+        if (payload.type === "enter" || payload.type === "over") {
+          setDragOver(true);
+          return;
+        }
+        if (payload.type === "leave") {
+          setDragOver(false);
+          return;
+        }
+        if (payload.type !== "drop") return;
+
+        setDragOver(false);
+        setError(null);
+        const room = 40 - attachmentsRef.current.length;
+        if (room <= 0) {
+          setError(t("ask.attachTooMany"));
+          return;
+        }
+        void prepareChatAttachments(payload.paths, room)
+          .then((prepared) => {
+            if (!alive) return;
+            const items = pendingFromChat(prepared);
+            if (items.length === 0) return;
+            setAttachments((prev) => [...prev, ...items].slice(0, 40));
+          })
+          .catch((err) => {
+            if (!alive) return;
+            setError(mapAttachError(err));
+          });
+      })
+      .then((fn) => {
+        if (!alive) {
+          fn();
+          return;
+        }
+        unlisten = fn;
+      })
+      .catch(() => undefined);
+
+    return () => {
+      alive = false;
+      setDragOver(false);
+      unlisten?.();
+    };
+  }, [open, t]);
+
+  useEffect(() => {
     if (open) return;
+    setTitle("");
     setBody("");
-    setKind("auto");
+    setTags("");
     setError(null);
     setBusy(false);
     setSaved(false);
@@ -165,14 +227,16 @@ export function CaptureModal() {
     try {
       const savedItem = await captureMemory({
         body: body.trim(),
-        kind: kind === "auto" ? null : kind,
+        title: title.trim() || null,
+        tags: tags.trim() || null,
         attachments: toChatAttachments(attachments),
       });
       bumpMemory(savedItem.id);
       notifyMemoryChanged();
       setSaved(true);
+      setTitle("");
       setBody("");
-      setKind("auto");
+      setTags("");
       setAttachments((prev) => {
         revokeAll(prev);
         return [];
@@ -237,6 +301,17 @@ export function CaptureModal() {
             </ul>
           )}
 
+          <input
+            ref={titleRef}
+            className="capture-title"
+            value={title}
+            onChange={(event) => setTitle(event.target.value)}
+            placeholder={t("capture.folderName")}
+            aria-label={t("capture.folderName")}
+            maxLength={96}
+            disabled={busy}
+          />
+
           <textarea
             ref={textareaRef}
             value={body}
@@ -247,27 +322,14 @@ export function CaptureModal() {
             disabled={busy}
           />
 
-          <div className="capture-kinds" role="group" aria-label={t("capture.kind")}>
-            <button
-              type="button"
-              className={`capture-kind${kind === "auto" ? " is-on" : ""}`}
-              disabled={busy}
-              onClick={() => setKind("auto")}
-            >
-              {t("capture.kindAuto")}
-            </button>
-            {ALL_KINDS.map((item) => (
-              <button
-                key={item}
-                type="button"
-                className={`capture-kind${kind === item ? " is-on" : ""}`}
-                disabled={busy}
-                onClick={() => setKind(item)}
-              >
-                {t(`kind.${item}` as MessageKey)}
-              </button>
-            ))}
-          </div>
+          <TagInput
+            className="capture-tags"
+            value={tags}
+            onChange={setTags}
+            placeholder={t("capture.tagsPlaceholder")}
+            aria-label={t("capture.tags")}
+            disabled={busy}
+          />
 
           <div className="capture-actions">
             <input

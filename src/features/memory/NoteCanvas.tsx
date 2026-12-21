@@ -76,6 +76,26 @@ type DragState = {
   currY: number;
 };
 
+type ResizeCorner = "nw" | "ne" | "sw" | "se";
+
+type ResizeState = {
+  id: string;
+  corner: ResizeCorner;
+  ox: number;
+  oy: number;
+  startX: number;
+  startY: number;
+  startW: number;
+  startH: number;
+  currX: number;
+  currY: number;
+  currW: number;
+  currH: number;
+};
+
+const MIN_MEDIA = 72;
+const MAX_MEDIA = 1600;
+const RESIZE_CORNERS: ResizeCorner[] = ["nw", "ne", "sw", "se"];
 function fileKind(file: StoredFileDto) {
   if (file.kind === "image" || file.mime.startsWith("image/")) return "image";
   if (file.kind === "video" || file.mime.startsWith("video/")) return "video";
@@ -201,6 +221,7 @@ export function NoteCanvas({
   const [activeTextId, setActiveTextId] = useState<string | null>(null);
   const activeTextIdRef = useRef<string | null>(null);
   const dragRef = useRef<DragState | null>(null);
+  const resizeRef = useRef<ResizeState | null>(null);
   const dragMovedRef = useRef(false);
   selectedRef.current = selected;
   const nodesRef = useRef<CanvasNode[]>([]);
@@ -226,6 +247,19 @@ export function NoteCanvas({
   onOpenFileRef.current = onOpenFile;
 
   useEffect(() => {
+    const bodyText = loadCanvas(text).nodes.filter(
+      (node) => node.type === "text" && node.value.trim(),
+    );
+    if (bodyText.length === 0) return;
+    setNodes((prev) => {
+      if (prev.some((node) => node.type === "text" && node.value.trim())) return prev;
+      const next = [...bodyText, ...prev.filter((node) => node.type === "file")];
+      nodesRef.current = next;
+      return next;
+    });
+  }, [text]);
+
+  useEffect(() => {
     if (!filesReady) return;
     const ids = files.map((file) => file.id);
     setNodes((prev) => {
@@ -233,19 +267,22 @@ export function NoteCanvas({
         prev.filter((node) => node.type === "file").map((node) => node.id),
       );
       const bodyNodes = loadCanvas(textPropRef.current).nodes;
-      const bodyIds = new Set(bodyNodes.map((node) => node.id));
+      const prevText = prev.filter((node) => node.type === "text");
+      const bodyText = bodyNodes.filter(
+        (node) =>
+          node.type === "text" &&
+          (node.value.trim() || node.id === activeTextIdRef.current),
+      );
+      const textNodes = prevText.length > 0 ? prevText : bodyText;
       const incoming = bodyNodes.filter(
         (node) => node.type === "file" && ids.includes(node.id) && !present.has(node.id),
       );
-      const synced = syncCanvasFiles({ v: 1, nodes: [...prev, ...incoming] }, ids).nodes;
-      const next = synced.filter(
-        (node) =>
-          node.type === "file" ||
-          bodyIds.has(node.id) ||
-          node.id === activeTextIdRef.current,
-      );
-      nodesRef.current = next;
-      return next;
+      const synced = syncCanvasFiles(
+        { v: 1, nodes: [...textNodes, ...prev.filter((node) => node.type === "file"), ...incoming] },
+        ids,
+      ).nodes;
+      nodesRef.current = synced;
+      return synced;
     });
     setSelected((prev) => {
       if (prev.size === 0) return prev;
@@ -406,6 +443,10 @@ export function NoteCanvas({
     scroll: () => void;
     scroller: HTMLElement | null;
   } | null>(null);
+  const resizeListenersRef = useRef<{
+    move: (event: PointerEvent) => void;
+    up: () => void;
+  } | null>(null);
   const autoScrollRafRef = useRef<number | null>(null);
 
   function scrollParent() {
@@ -426,6 +467,15 @@ export function NoteCanvas({
     window.removeEventListener("pointercancel", listeners.up);
     listeners.scroller?.removeEventListener("scroll", listeners.scroll);
     dragListenersRef.current = null;
+  }
+
+  function stopResizeListeners() {
+    const listeners = resizeListenersRef.current;
+    if (!listeners) return;
+    window.removeEventListener("pointermove", listeners.move);
+    window.removeEventListener("pointerup", listeners.up);
+    window.removeEventListener("pointercancel", listeners.up);
+    resizeListenersRef.current = null;
   }
 
   function applyDragVisual(state: DragState) {
@@ -522,11 +572,96 @@ export function NoteCanvas({
   useEffect(() => () => {
     stopAutoScroll();
     stopDragListeners();
+    stopResizeListeners();
   }, []);
+
+  function startResize(node: CanvasNode, corner: ResizeCorner, event: ReactPointerEvent) {
+    if (disabled || event.button !== 0 || node.type !== "file") return;
+    if (dragRef.current || resizeRef.current) return;
+    event.preventDefault();
+    event.stopPropagation();
+    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+    const startW = node.w || PHOTO_SIZE;
+    const startH = node.h || PHOTO_SIZE;
+    resizeRef.current = {
+      id: node.id,
+      corner,
+      ox: event.clientX,
+      oy: event.clientY,
+      startX: node.x,
+      startY: node.y,
+      startW,
+      startH,
+      currX: node.x,
+      currY: node.y,
+      currW: startW,
+      currH: startH,
+    };
+    dragMovedRef.current = true;
+    const nodeEl = nodeEls.current[node.id];
+    nodeEl?.classList.add("is-resizing");
+    (event.currentTarget as HTMLElement).classList.add("is-active");
+
+    const move = (moveEvent: PointerEvent) => {
+      const state = resizeRef.current;
+      if (!state) return;
+      const dirX = state.corner.includes("e") ? 1 : -1;
+      const dirY = state.corner.includes("s") ? 1 : -1;
+      const dx = moveEvent.clientX - state.ox;
+      const dy = moveEvent.clientY - state.oy;
+      const span = state.startW * state.startW + state.startH * state.startH;
+      const rawScale =
+        1 + (dirX * dx * state.startW + dirY * dy * state.startH) / Math.max(span, 1);
+      const minScale = Math.max(MIN_MEDIA / state.startW, MIN_MEDIA / state.startH);
+      const maxScale = Math.min(MAX_MEDIA / state.startW, MAX_MEDIA / state.startH);
+      const scale = Math.min(maxScale, Math.max(minScale, rawScale));
+      const width = state.startW * scale;
+      const height = state.startH * scale;
+      state.currW = width;
+      state.currH = height;
+      state.currX = state.corner.includes("w") ? state.startX + state.startW - width : state.startX;
+      state.currY = state.corner.includes("n") ? state.startY + state.startH - height : state.startY;
+      const el = nodeEls.current[state.id];
+      if (el) {
+        el.style.left = `${state.currX}px`;
+        el.style.top = `${state.currY}px`;
+        el.style.width = `${state.currW}px`;
+        el.style.height = `${state.currH}px`;
+      }
+    };
+
+    const up = () => {
+      stopResizeListeners();
+      const state = resizeRef.current;
+      resizeRef.current = null;
+      const el = state ? nodeEls.current[state.id] : null;
+      el?.classList.remove("is-resizing");
+      el?.querySelector(".memory-free-fold.is-active")?.classList.remove("is-active");
+      if (!state) return;
+      const next = nodesRef.current.map((item) =>
+        item.id === state.id && item.type === "file"
+          ? { ...item, x: state.currX, y: state.currY, w: state.currW, h: state.currH }
+          : item,
+      );
+      nodesRef.current = next;
+      setNodes(next);
+      onTextChangeRef.current(serializeCanvas({ v: 1, nodes: next }));
+      onLayoutCommitRef.current();
+      window.setTimeout(() => {
+        dragMovedRef.current = false;
+      }, 0);
+    };
+
+    resizeListenersRef.current = { move, up };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
+  }
 
   function startDrag(node: CanvasNode, event: ReactPointerEvent) {
     if (disabled || event.button !== 0) return;
-    if (dragRef.current) return;
+    if (dragRef.current || resizeRef.current) return;
+    if ((event.target as HTMLElement).closest(".memory-free-fold")) return;
     if (event.ctrlKey || event.metaKey) {
       event.preventDefault();
       toggleSelected(node.id);
@@ -747,6 +882,15 @@ export function NoteCanvas({
                 }}
               />
             </div>
+            {RESIZE_CORNERS.map((corner) => (
+              <div
+                key={corner}
+                className={`memory-free-fold is-${corner}`}
+                title={t("memory.resizePhoto")}
+                aria-label={t("memory.resizePhoto")}
+                onPointerDown={(event) => startResize(node, corner, event)}
+              />
+            ))}
           </div>
         );
       })}

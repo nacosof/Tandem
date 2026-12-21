@@ -9,19 +9,20 @@ import {
 } from "react";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { createChat, deleteChat, getChatMessages, listChats } from "../../shared/api/chats";
-import { askMemory, chatMemory, prepareChatAttachments } from "../../shared/api/memory";
+import { askMemory, chatMemory, listMemory, prepareChatAttachments } from "../../shared/api/memory";
 import {
   clearProvider,
   listProviders,
   setActiveProvider,
   type ProviderStatus,
 } from "../../shared/api/providers";
-import { GRAPH_ALL_LIMIT, GRAPH_NETWORK_LIMIT } from "../../shared/api/graph";
-import type { AskResult, ChatMessage, ChatSession } from "../../shared/api/types";
-import type { MessageKey } from "../../shared/i18n/messages";
+import { GRAPH_ALL_LIMIT } from "../../shared/api/graph";
+import type { AskResult, ChatMessage, ChatSession, MemoryItem } from "../../shared/api/types";
 import { useT } from "../../shared/i18n/useT";
+import { collectTags, tagLabel, tagMark, tagsText } from "../../shared/memoryTags";
 import { IconDelete } from "../../shared/ui/IconDelete";
 import { IconArrowUp, IconChevron, IconPaperclip, IconPlus } from "../../shared/ui/icons";
+import { useCaptureModal } from "../capture/CaptureModalContext";
 import { useSettingsModal } from "../settings/SettingsModalContext";
 import {
   collectFromClipboard,
@@ -40,6 +41,7 @@ import {
   ALL_KINDS,
   loadGraphSettings,
   saveGraphSettings,
+  showsAllTags,
   type GraphSettings,
 } from "./graphSettings";
 import { MemoryGraph } from "./MemoryGraph";
@@ -52,6 +54,7 @@ const ACTIVE_CHAT_KEY = "mmc.activeChatId";
 export function AskPage() {
   const t = useT();
   const { open: settingsOpen, openSettings } = useSettingsModal();
+  const { open: captureOpen, memoryEpoch } = useCaptureModal();
   const [mode, setMode] = useState<Mode>("search");
   const [providers, setProviders] = useState<ProviderStatus[]>([]);
   const [chats, setChats] = useState<ChatSession[]>([]);
@@ -67,6 +70,7 @@ export function AskPage() {
   const [openMenu, setOpenMenu] = useState<MenuId>(null);
   const [leavingChatId, setLeavingChatId] = useState<string | null>(null);
   const [graphSettings, setGraphSettings] = useState<GraphSettings>(() => loadGraphSettings());
+  const [graphItems, setGraphItems] = useState<MemoryItem[]>([]);
   const toolbarRef = useRef<HTMLDivElement>(null);
   const chatRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -74,9 +78,11 @@ export function AskPage() {
   const attachmentsRef = useRef(attachments);
   const modeRef = useRef(mode);
   const activeChatIdRef = useRef(activeChatId);
+  const captureOpenRef = useRef(captureOpen);
   attachmentsRef.current = attachments;
   modeRef.current = mode;
   activeChatIdRef.current = activeChatId;
+  captureOpenRef.current = captureOpen;
 
   const configured = useMemo(
     () => providers.filter((item) => item.configured),
@@ -95,14 +101,17 @@ export function AskPage() {
     : "API";
   const chatLabel = activeChat?.title ?? t("ask.chats");
   const modeLabel = mode === "search" ? t("ask.search") : t("ask.chat");
+  const graphTags = useMemo(() => {
+    const tags = collectTags(graphItems);
+    return tags.length > 0 ? tags : ALL_KINDS;
+  }, [graphItems]);
+  const graphShowsAll = showsAllTags(graphSettings.kinds);
   const graphLabel =
     graphSettings.mode === "overview"
       ? t("ask.graphOverview")
       : graphSettings.focusKind
-        ? t(`kind.${graphSettings.focusKind}` as MessageKey)
-        : graphSettings.limit >= GRAPH_ALL_LIMIT
-          ? t("ask.graphAll")
-          : t("ask.graphNetwork");
+        ? tagLabel(graphSettings.focusKind, t)
+        : t("ask.graphAll");
   const chatBusy = Boolean(activeChatId && pendingChatIds.includes(activeChatId));
 
   function updateGraphSettings(next: GraphSettings) {
@@ -186,6 +195,20 @@ export function AskPage() {
   }, []);
 
   useEffect(() => {
+    let alive = true;
+    listMemory()
+      .then((list) => {
+        if (alive) setGraphItems(list);
+      })
+      .catch(() => {
+        if (alive) setGraphItems([]);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [memoryEpoch]);
+
+  useEffect(() => {
     if (mode !== "chat") return;
     ensureChats()
       .then((id) => {
@@ -205,7 +228,7 @@ export function AskPage() {
 
     void getCurrentWebview()
       .onDragDropEvent((event) => {
-        if (!alive) return;
+        if (!alive || captureOpenRef.current) return;
         const payload = event.payload;
         if (payload.type === "enter" || payload.type === "over") {
           setDragOver(true);
@@ -488,7 +511,7 @@ export function AskPage() {
               ...graphSettings,
               mode: "network",
               focusKind: kind,
-              limit: GRAPH_NETWORK_LIMIT,
+              limit: GRAPH_ALL_LIMIT,
             });
             setOpenMenu(null);
           }}
@@ -516,7 +539,7 @@ export function AskPage() {
                     {result.items.map((item) => (
                       <li key={item.id}>
                         <strong>{item.title}</strong>
-                        <span>{item.kind}</span>
+                        <span>{tagsText(item)}</span>
                       </li>
                     ))}
                   </ul>
@@ -822,41 +845,10 @@ export function AskPage() {
                         type="button"
                         role="option"
                         aria-selected={
-                          graphSettings.mode === "network" &&
-                          graphSettings.focusKind === null &&
-                          graphSettings.limit < GRAPH_ALL_LIMIT
+                          graphSettings.mode === "network" && graphSettings.focusKind === null
                         }
                         className={`ask-menu-item${
-                          graphSettings.mode === "network" &&
-                          graphSettings.focusKind === null &&
-                          graphSettings.limit < GRAPH_ALL_LIMIT
-                            ? " is-selected"
-                            : ""
-                        }`}
-                        onClick={() => {
-                          updateGraphSettings({
-                            ...graphSettings,
-                            mode: "network",
-                            focusKind: null,
-                            limit: GRAPH_NETWORK_LIMIT,
-                          });
-                          setOpenMenu(null);
-                        }}
-                      >
-                        {t("ask.graphNetwork")}
-                      </button>
-                      <button
-                        type="button"
-                        role="option"
-                        aria-selected={
-                          graphSettings.mode === "network" &&
-                          graphSettings.focusKind === null &&
-                          graphSettings.limit >= GRAPH_ALL_LIMIT
-                        }
-                        className={`ask-menu-item${
-                          graphSettings.mode === "network" &&
-                          graphSettings.focusKind === null &&
-                          graphSettings.limit >= GRAPH_ALL_LIMIT
+                          graphSettings.mode === "network" && graphSettings.focusKind === null
                             ? " is-selected"
                             : ""
                         }`}
@@ -892,8 +884,8 @@ export function AskPage() {
                   </button>
                   {mode === "search" && openMenu === "graphKinds" && (
                     <div className="ask-menu" role="listbox" aria-label={t("ask.graphTypes")}>
-                      {ALL_KINDS.map((kind) => {
-                        const selected = graphSettings.kinds.includes(kind);
+                      {graphTags.map((kind) => {
+                        const selected = graphShowsAll || graphSettings.kinds.includes(kind);
                         return (
                           <button
                             key={kind}
@@ -902,12 +894,19 @@ export function AskPage() {
                             aria-selected={selected}
                             className={`ask-menu-item${selected ? " is-selected" : ""}`}
                             onClick={() => {
+                              const current = graphShowsAll ? graphTags : graphSettings.kinds;
                               const nextKinds = selected
-                                ? graphSettings.kinds.filter((item) => item !== kind)
-                                : [...graphSettings.kinds, kind];
-                              const kinds = nextKinds.length > 0 ? nextKinds : [...ALL_KINDS];
+                                ? current.filter((item) => item !== kind)
+                                : [...current, kind];
+                              const kinds =
+                                nextKinds.length === 0 ||
+                                (nextKinds.length === graphTags.length &&
+                                  graphTags.every((tag) => nextKinds.includes(tag)))
+                                  ? []
+                                  : nextKinds;
                               const focusKind =
-                                graphSettings.focusKind && kinds.includes(graphSettings.focusKind)
+                                graphSettings.focusKind &&
+                                (kinds.length === 0 || kinds.includes(graphSettings.focusKind))
                                   ? graphSettings.focusKind
                                   : null;
                               updateGraphSettings({
@@ -917,7 +916,7 @@ export function AskPage() {
                               });
                             }}
                           >
-                            {t(`kind.${kind}` as MessageKey)}
+                            {tagMark(kind, t)}
                           </button>
                         );
                       })}
