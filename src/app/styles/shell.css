@@ -45,7 +45,18 @@
 
 .title-bar.is-macos .title-bar-mac-leading .title-bar-action.is-panel {
   width: 28px;
+  margin-left: 3px;
   transform: translateY(1px);
+}
+
+.title-bar-action.is-panel svg .panel-side {
+  fill: none;
+  stroke: none;
+}
+
+.title-bar-action.is-panel.is-open svg .panel-side {
+  fill: color-mix(in srgb, currentColor 32%, transparent);
+  stroke: none;
 }
 
 .title-bar-action.is-panel {

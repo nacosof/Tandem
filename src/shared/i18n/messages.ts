@@ -4,6 +4,7 @@ export type MessageKey =
   | "nav.ask"
   | "nav.memory"
   | "nav.timeline"
+  | "nav.tools"
   | "nav.add"
   | "nav.settings"
   | "nav.main"
@@ -187,12 +188,38 @@ export type MessageKey =
   | "storage.disconnect"
   | "storage.configure"
   | "storage.connectNeedsSetup"
-  | "storage.menu";
+  | "storage.menu"
+  | "tools.convert"
+  | "tools.convertHint"
+  | "tools.convertTo"
+  | "tools.drop"
+  | "tools.convertSave"
+  | "tools.converting"
+  | "tools.saved"
+  | "tools.png"
+  | "tools.jpg"
+  | "tools.webp"
+  | "tools.avif"
+  | "tools.gif"
+  | "tools.svg"
+  | "tools.bmp"
+  | "tools.tiff"
+  | "tools.ico"
+  | "tools.pngHint"
+  | "tools.jpgHint"
+  | "tools.webpHint"
+  | "tools.avifHint"
+  | "tools.gifHint"
+  | "tools.svgHint"
+  | "tools.bmpHint"
+  | "tools.tiffHint"
+  | "tools.icoHint";
 
 const ru: Record<MessageKey, string> = {
   "nav.ask": "Спросить",
   "nav.memory": "Память",
   "nav.timeline": "Timeline",
+  "nav.tools": "Инструменты",
   "nav.add": "Сохранить",
   "nav.settings": "Настройки",
   "nav.main": "Основная навигация",
@@ -377,12 +404,38 @@ const ru: Record<MessageKey, string> = {
   "storage.configure": "Настроить",
   "storage.connectNeedsSetup": "Сначала настрой S3.",
   "storage.menu": "Действия S3",
+  "tools.convert": "Конвертация фото",
+  "tools.convertHint": "PNG, JPG, WEBP и другие форматы",
+  "tools.convertTo": "Конвертация в {format}",
+  "tools.drop": "Перетащи фото сюда или нажми для выбора фото",
+  "tools.convertSave": "Конвертировать и сохранить",
+  "tools.converting": "Конвертирую…",
+  "tools.saved": "Файл сохранён.",
+  "tools.png": "PNG",
+  "tools.jpg": "JPG",
+  "tools.webp": "WEBP",
+  "tools.avif": "AVIF",
+  "tools.gif": "GIF",
+  "tools.svg": "SVG",
+  "tools.bmp": "BMP",
+  "tools.tiff": "TIFF",
+  "tools.ico": "ICO",
+  "tools.pngHint": "Без потерь, с прозрачностью",
+  "tools.jpgHint": "Обычное фото",
+  "tools.webpHint": "Меньший размер",
+  "tools.avifHint": "Ещё компактнее",
+  "tools.gifHint": "Картинка GIF",
+  "tools.svgHint": "Фото внутри SVG",
+  "tools.bmpHint": "Без сжатия",
+  "tools.tiffHint": "Печать и архив",
+  "tools.icoHint": "Иконка до 256 px",
 };
 
 const en: Record<MessageKey, string> = {
   "nav.ask": "Ask",
   "nav.memory": "Memory",
   "nav.timeline": "Timeline",
+  "nav.tools": "Tools",
   "nav.add": "Save",
   "nav.settings": "Settings",
   "nav.main": "Main navigation",
@@ -567,6 +620,31 @@ const en: Record<MessageKey, string> = {
   "storage.configure": "Configure",
   "storage.connectNeedsSetup": "Set up S3 first.",
   "storage.menu": "S3 actions",
+  "tools.convert": "Photo conversion",
+  "tools.convertHint": "PNG, JPG, WEBP, and other formats",
+  "tools.convertTo": "Convert to {format}",
+  "tools.drop": "Drop a photo here or click to choose a photo",
+  "tools.convertSave": "Convert and save",
+  "tools.converting": "Converting…",
+  "tools.saved": "File saved.",
+  "tools.png": "PNG",
+  "tools.jpg": "JPG",
+  "tools.webp": "WEBP",
+  "tools.avif": "AVIF",
+  "tools.gif": "GIF",
+  "tools.svg": "SVG",
+  "tools.bmp": "BMP",
+  "tools.tiff": "TIFF",
+  "tools.ico": "ICO",
+  "tools.pngHint": "Lossless, keeps transparency",
+  "tools.jpgHint": "Regular photo",
+  "tools.webpHint": "Smaller size",
+  "tools.avifHint": "Even more compact",
+  "tools.gifHint": "GIF image",
+  "tools.svgHint": "Photo inside SVG",
+  "tools.bmpHint": "Uncompressed",
+  "tools.tiffHint": "Print and archive",
+  "tools.icoHint": "Icon up to 256 px",
 };
 
 const catalogs: Record<Locale, Record<MessageKey, string>> = { ru, en };

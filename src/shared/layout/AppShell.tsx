@@ -3,7 +3,7 @@ import { useCaptureModal } from "../../features/capture/CaptureModalContext";
 import { SettingsModal } from "../../features/settings/SettingsModal";
 import { useSettingsModal } from "../../features/settings/SettingsModalContext";
 import { useT } from "../i18n/useT";
-import { IconMemory, IconPlus, IconSearch, IconSettings, IconTimeline } from "../ui/icons";
+import { IconMemory, IconPlus, IconSearch, IconSettings, IconTimeline, IconTools } from "../ui/icons";
 import { TitleBar } from "./TitleBar";
 import { useSideNav } from "./useSideNav";
 
@@ -45,6 +45,15 @@ export function AppShell() {
             >
               <IconTimeline />
               {showLabels && <span>{t("nav.timeline")}</span>}
+            </NavLink>
+            <NavLink
+              to="/tools"
+              className="nav-btn"
+              title={t("nav.tools")}
+              tabIndex={collapsed ? -1 : undefined}
+            >
+              <IconTools />
+              {showLabels && <span>{t("nav.tools")}</span>}
             </NavLink>
             <button
               type="button"

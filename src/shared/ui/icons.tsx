@@ -20,6 +20,14 @@ export function IconTimeline({ className }: IconProps) {
   );
 }
 
+export function IconTools({ className }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L4 17v3h3l5.3-5.3a4 4 0 0 0 5.4-5.4l-2.1 2.1-2.1-2.1z" />
+    </svg>
+  );
+}
+
 export function IconPlus({ className }: IconProps) {
   return (
     <svg className={className} viewBox="0 0 24 24" aria-hidden="true">
@@ -40,6 +48,7 @@ export function IconSettings({ className }: IconProps) {
 export function IconPanel({ className }: IconProps) {
   return (
     <svg className={className} viewBox="0 0 24 24" aria-hidden="true">
+      <path className="panel-side" d="M5 4.8h4v14.4H5A1.2 1.2 0 0 1 3.8 18V6A1.2 1.2 0 0 1 5 4.8z" />
       <rect x="3" y="4" width="18" height="16" rx="2" />
       <path d="M9 4v16" />
     </svg>

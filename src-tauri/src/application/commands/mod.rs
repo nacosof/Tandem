@@ -1,6 +1,7 @@
 mod ask;
 mod attachments;
 mod capture;
+mod convert;
 mod chats;
 mod graph;
 mod memory;
@@ -11,6 +12,10 @@ mod storage;
 pub use ask::{ask_memory, chat_memory};
 pub use attachments::prepare_chat_attachments;
 pub use capture::capture_memory;
+pub use convert::{
+    convert_image_bytes, convert_image_path, pick_image_file, preview_image_bytes, preview_image_path,
+    save_converted_image,
+};
 pub use chats::{create_chat, delete_chat, get_chat_messages, list_chats};
 pub use graph::memory_graph;
 pub use memory::{
