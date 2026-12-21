@@ -32,6 +32,7 @@ import { useCaptureModal } from "../capture/CaptureModalContext";
 import { prefetchMedia } from "./mediaCache";
 import { NoteCanvas, type DropPoint } from "./NoteCanvas";
 import {
+  canvasPlainText,
   insertFilesIntoBody,
   normalizeNoteBody,
   removeFileFromBody,
@@ -195,7 +196,9 @@ export function MemoryPage() {
       );
     }
     return items.filter(
-      (item) => item.title.toLowerCase().includes(q) || item.body.toLowerCase().includes(q),
+      (item) =>
+        item.title.toLowerCase().includes(q) ||
+        canvasPlainText(item.body).toLowerCase().includes(q),
     );
   }, [items, query, t]);
 

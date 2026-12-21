@@ -4,12 +4,13 @@ import { listMemory, listMemoryFiles, readStoredFile } from "../../shared/api/me
 import type { MemoryItem } from "../../shared/api/types";
 import { useT } from "../../shared/i18n/useT";
 import { collectTags, itemHasTag, itemTags, tagMark } from "../../shared/memoryTags";
+import { canvasPlainText } from "../memory/noteBlocks";
 import { usePreferences } from "../../shared/preferences/PreferencesProvider";
 import { useCaptureModal } from "../capture/CaptureModalContext";
 import { relativeDay, timeOfDay } from "./format";
 
 function cleanBody(body: string) {
-  return body
+  return canvasPlainText(body)
     .split(/\n\n+/)
     .map((part) => part.trim())
     .filter((part) => part && !/^\[(photo|file|folder):\s*.+\]$/i.test(part))

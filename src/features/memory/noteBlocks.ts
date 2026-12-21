@@ -46,6 +46,16 @@ export function serializeCanvas(doc: CanvasDoc) {
   return JSON.stringify(doc);
 }
 
+export function canvasPlainText(body: string) {
+  const canvas = parseCanvas(body);
+  if (!canvas) return body;
+  return canvas.nodes
+    .filter((node): node is Extract<CanvasNode, { type: "text" }> => node.type === "text")
+    .map((node) => node.value.trim())
+    .filter(Boolean)
+    .join("\n\n");
+}
+
 function legacyFileIds(body: string) {
   const ids: string[] = [];
   const re = new RegExp(FILE_MARK_RE.source, "g");
