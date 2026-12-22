@@ -1,0 +1,72 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: mac-arm
+            platform: macos-latest
+            rust_targets: aarch64-apple-darwin
+            args: --target aarch64-apple-darwin --bundles dmg
+          - name: mac-intel
+            platform: macos-latest
+            rust_targets: x86_64-apple-darwin
+            args: --target x86_64-apple-darwin --bundles dmg
+          - name: windows
+            platform: windows-latest
+            rust_targets: ""
+            args: --bundles nsis
+
+    runs-on: ${{ matrix.platform }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.rust_targets }}
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: "./src-tauri -> target"
+          key: ${{ matrix.name }}
+
+      - run: npm ci
+
+      - uses: tauri-apps/tauri-action@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          APPLE_SIGNING_IDENTITY: ${{ startsWith(matrix.platform, 'macos') && '-' || '' }}
+        with:
+          tagName: v__VERSION__
+          releaseName: Tandem v__VERSION__
+          releaseBody: |
+            Скачай установщик для своей системы.
+
+            - Mac с чипом Apple: `Tandem_*_aarch64.dmg`
+            - Mac с процессором Intel: `Tandem_*_x64.dmg`
+            - Windows: `Tandem_*-setup.exe`
+
+            На Mac открой `.dmg` и перетащи Tandem в Applications.
+            На Windows запусти `-setup.exe`.
+
+            Если macOS предупредит при первом запуске, открой Системные настройки → Конфиденциальность и безопасность → Всё равно открыть.
+          releaseDraft: false
+          prerelease: false
+          args: ${{ matrix.args }}

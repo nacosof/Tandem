@@ -243,7 +243,7 @@ export function addTextNode(body: string, point: DropPoint) {
   return serializeCanvas(doc);
 }
 
-export function updateCanvasNodes(body: string, nodes: CanvasNode[]) {
+export function updateCanvasNodes(_body: string, nodes: CanvasNode[]) {
   return serializeCanvas({ v: 1, nodes });
 }
 

@@ -31,7 +31,17 @@ Save materials from different sources, ask questions against your knowledge base
 - **AI** — connect your own AI via API
 - **S3** — connect your own bucket for file storage
 
-### Run
+### Download
+
+Ready installers are on the [GitHub releases](https://github.com/nacosof/Tandem/releases/latest) page.
+
+- Mac with Apple silicon: the `.dmg` file with `aarch64` in the name
+- Mac with an Intel processor: the `.dmg` file with `x64` in the name
+- Windows: the `-setup.exe` file
+
+On Mac, open the `.dmg` and drag Tandem into Applications. On Windows, run the installer.
+
+### Run from source
 
 ```bash
 npm install

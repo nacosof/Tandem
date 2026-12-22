@@ -31,7 +31,17 @@
 - **ИИ** — можно подключить своего ИИ по API
 - **S3** — можно подключить свой бакет для хранения файлов
 
-### Запуск
+### Скачать
+
+Готовые установщики лежат в [релизах GitHub](https://github.com/nacosof/Tandem/releases/latest).
+
+- Mac с чипом Apple: файл `.dmg` с `aarch64` в имени
+- Mac с процессором Intel: файл `.dmg` с `x64` в имени
+- Windows: файл `-setup.exe`
+
+На Mac открой `.dmg` и перетащи Tandem в Applications. На Windows запусти установщик.
+
+### Запуск из исходников
 
 ```bash
 npm install
