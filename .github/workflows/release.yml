@@ -31,6 +31,10 @@ jobs:
             platform: windows-latest
             rust_targets: i686-pc-windows-msvc
             args: --target i686-pc-windows-msvc --bundles nsis
+          - name: windows-arm64
+            platform: windows-11-arm
+            rust_targets: aarch64-pc-windows-msvc
+            args: --target aarch64-pc-windows-msvc --bundles nsis
 
     runs-on: ${{ matrix.platform }}
 
@@ -67,6 +71,7 @@ jobs:
             - Mac с процессором Intel: `Tandem_*_x64.dmg`
             - Windows 64-bit: `Tandem_*_x64-setup.exe`
             - Windows 32-bit: `Tandem_*_x86-setup.exe`
+            - Windows ARM64: `Tandem_*_arm64-setup.exe`
 
             На Mac открой `.dmg` и перетащи Tandem в Applications.
             На Windows запусти `-setup.exe`.
@@ -81,6 +86,7 @@ jobs:
             - Mac with an Intel processor: `Tandem_*_x64.dmg`
             - Windows 64-bit: `Tandem_*_x64-setup.exe`
             - Windows 32-bit: `Tandem_*_x86-setup.exe`
+            - Windows ARM64: `Tandem_*_arm64-setup.exe`
 
             On Mac, open the `.dmg` and drag Tandem into Applications.
             On Windows, run the `-setup.exe` installer.
