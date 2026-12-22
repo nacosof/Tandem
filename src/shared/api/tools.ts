@@ -35,3 +35,56 @@ export function convertImageBytes(name: string, data: string, format: string) {
 export function saveConvertedImage(name: string, data: string) {
   return invoke<string | null>("save_converted_image", { name, data });
 }
+
+export type PickedVideo = {
+  path: string;
+  name: string;
+  preview: string;
+};
+
+export type ConvertedVideo = {
+  name: string;
+  path: string;
+};
+
+export function pickVideoFile() {
+  return invoke<PickedVideo | null>("pick_video_file");
+}
+
+export function previewVideoPath(path: string) {
+  return invoke<PickedVideo>("preview_video_path", { path });
+}
+
+export function convertVideoPath(path: string, format: string) {
+  return invoke<ConvertedVideo>("convert_video_path", { path, format });
+}
+
+export function saveConvertedVideo(path: string, name: string) {
+  return invoke<string | null>("save_converted_video", { path, name });
+}
+
+export type PickedAudio = {
+  path: string;
+  name: string;
+};
+
+export type ConvertedAudio = {
+  name: string;
+  path: string;
+};
+
+export function pickAudioFile() {
+  return invoke<PickedAudio | null>("pick_audio_file");
+}
+
+export function previewAudioPath(path: string) {
+  return invoke<PickedAudio>("preview_audio_path", { path });
+}
+
+export function convertAudioPath(path: string, format: string) {
+  return invoke<ConvertedAudio>("convert_audio_path", { path, format });
+}
+
+export function saveConvertedAudio(path: string, name: string) {
+  return invoke<string | null>("save_converted_audio", { path, name });
+}

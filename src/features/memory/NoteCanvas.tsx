@@ -219,6 +219,7 @@ export function NoteCanvas({
   const selectedRef = useRef(selected);
   const [activeTextId, setActiveTextId] = useState<string | null>(null);
   const activeTextIdRef = useRef<string | null>(null);
+  const focusNewTextRef = useRef(false);
   const dragRef = useRef<DragState | null>(null);
   const resizeRef = useRef<ResizeState | null>(null);
   const dragMovedRef = useRef(false);
@@ -303,10 +304,11 @@ export function NoteCanvas({
   }, [nodes]);
 
   useEffect(() => {
-    if (!activeTextId) return;
+    if (!activeTextId || !focusNewTextRef.current) return;
     const el = textRefs.current[activeTextId];
     if (!el) return;
-    el.focus();
+    focusNewTextRef.current = false;
+    el.focus({ preventScroll: true });
     const selection = window.getSelection();
     if (!selection) return;
     const range = document.createRange();
@@ -314,7 +316,7 @@ export function NoteCanvas({
     range.collapse(false);
     selection.removeAllRanges();
     selection.addRange(range);
-  }, [activeTextId]);
+  }, [activeTextId, nodes]);
 
   useEffect(() => {
     if (!menu) return;
@@ -450,6 +452,28 @@ export function NoteCanvas({
 
   function scrollParent() {
     return (boardRef.current?.closest(".memory-main-body") as HTMLElement | null) ?? null;
+  }
+
+  function keepTextScroll() {
+    const scroller = scrollParent();
+    if (!scroller) return;
+    const top = scroller.scrollTop;
+    const left = scroller.scrollLeft;
+    const restore = () => {
+      if (scroller.scrollTop !== top) scroller.scrollTop = top;
+      if (scroller.scrollLeft !== left) scroller.scrollLeft = left;
+    };
+    const onScroll = () => restore();
+    scroller.addEventListener("scroll", onScroll);
+    restore();
+    window.requestAnimationFrame(() => {
+      restore();
+      window.requestAnimationFrame(restore);
+    });
+    window.setTimeout(() => {
+      scroller.removeEventListener("scroll", onScroll);
+      restore();
+    }, 80);
   }
 
   function stopAutoScroll() {
@@ -673,6 +697,7 @@ export function NoteCanvas({
     if (node.type === "text") {
       const onHandle = Boolean(target.closest(".memory-free-drag"));
       if (!onHandle && activeTextId !== node.id) {
+        keepTextScroll();
         setActiveTextId(node.id);
         return;
       }
@@ -808,7 +833,10 @@ export function NoteCanvas({
                 aria-multiline="true"
                 aria-label={t("memory.note")}
                 suppressContentEditableWarning
-                onFocus={() => setActiveTextId(node.id)}
+                onFocus={() => {
+                  keepTextScroll();
+                  setActiveTextId(node.id);
+                }}
                 onInput={(event) => {
                   const value = (event.currentTarget.innerText ?? "").replace(/\n$/, "");
                   updateNode(node.id, { value } as Partial<CanvasNode>);
@@ -919,6 +947,7 @@ export function NoteCanvas({
               const next = loadCanvas(nextBody).nodes;
               const created = [...next].reverse().find((node) => node.type === "text");
               if (created) {
+                focusNewTextRef.current = true;
                 activeTextIdRef.current = created.id;
                 setActiveTextId(created.id);
               }

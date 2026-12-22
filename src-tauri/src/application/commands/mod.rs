@@ -2,6 +2,8 @@ mod ask;
 mod attachments;
 mod capture;
 mod convert;
+mod convert_audio;
+mod convert_video;
 mod chats;
 mod graph;
 mod memory;
@@ -15,6 +17,12 @@ pub use capture::capture_memory;
 pub use convert::{
     convert_image_bytes, convert_image_path, pick_image_file, preview_image_bytes, preview_image_path,
     save_converted_image,
+};
+pub use convert_audio::{
+    convert_audio_path, pick_audio_file, preview_audio_path, save_converted_audio,
+};
+pub use convert_video::{
+    convert_video_path, pick_video_file, preview_video_path, save_converted_video,
 };
 pub use chats::{create_chat, delete_chat, get_chat_messages, list_chats};
 pub use graph::memory_graph;

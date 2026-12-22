@@ -194,8 +194,11 @@ export type MessageKey =
   | "storage.menu"
   | "tools.convert"
   | "tools.convertHint"
+  | "tools.convertVideo"
+  | "tools.convertVideoHint"
   | "tools.convertTo"
   | "tools.drop"
+  | "tools.dropVideo"
   | "tools.convertSave"
   | "tools.converting"
   | "tools.saved"
@@ -208,6 +211,24 @@ export type MessageKey =
   | "tools.bmp"
   | "tools.tiff"
   | "tools.ico"
+  | "tools.mp4"
+  | "tools.mov"
+  | "tools.webm"
+  | "tools.mkv"
+  | "tools.avi"
+  | "tools.m4v"
+  | "tools.wmv"
+  | "tools.mpg"
+  | "tools.3gp"
+  | "tools.convertAudio"
+  | "tools.convertAudioHint"
+  | "tools.dropAudio"
+  | "tools.mp3"
+  | "tools.wav"
+  | "tools.flac"
+  | "tools.aac"
+  | "tools.ogg"
+  | "tools.m4a"
   | "tools.pngHint"
   | "tools.jpgHint"
   | "tools.webpHint"
@@ -412,8 +433,14 @@ const ru: Record<MessageKey, string> = {
   "storage.menu": "Действия S3",
   "tools.convert": "Конвертация фото",
   "tools.convertHint": "PNG, JPG, WEBP и другие форматы",
+  "tools.convertVideo": "Конвертация видео",
+  "tools.convertVideoHint": "MP4, MOV, WEBM и другие форматы",
+  "tools.convertAudio": "Конвертация аудио",
+  "tools.convertAudioHint": "MP3, WAV, FLAC, AAC, OGG, M4A",
   "tools.convertTo": "Конвертация в {format}",
   "tools.drop": "Перетащи фото сюда или нажми для выбора фото",
+  "tools.dropVideo": "Перетащи видео сюда или нажми для выбора видео",
+  "tools.dropAudio": "Перетащи аудио сюда или нажми для выбора аудио",
   "tools.convertSave": "Конвертировать и сохранить",
   "tools.converting": "Конвертирую…",
   "tools.saved": "Файл сохранён.",
@@ -426,6 +453,21 @@ const ru: Record<MessageKey, string> = {
   "tools.bmp": "BMP",
   "tools.tiff": "TIFF",
   "tools.ico": "ICO",
+  "tools.mp4": "MP4",
+  "tools.mov": "MOV",
+  "tools.webm": "WEBM",
+  "tools.mkv": "MKV",
+  "tools.avi": "AVI",
+  "tools.m4v": "M4V",
+  "tools.wmv": "WMV",
+  "tools.mpg": "MPG",
+  "tools.3gp": "3GP",
+  "tools.mp3": "MP3",
+  "tools.wav": "WAV",
+  "tools.flac": "FLAC",
+  "tools.aac": "AAC",
+  "tools.ogg": "OGG",
+  "tools.m4a": "M4A",
   "tools.pngHint": "Без потерь, с прозрачностью",
   "tools.jpgHint": "Обычное фото",
   "tools.webpHint": "Меньший размер",
@@ -631,8 +673,14 @@ const en: Record<MessageKey, string> = {
   "storage.menu": "S3 actions",
   "tools.convert": "Photo conversion",
   "tools.convertHint": "PNG, JPG, WEBP, and other formats",
+  "tools.convertVideo": "Video conversion",
+  "tools.convertVideoHint": "MP4, MOV, WEBM, and other formats",
+  "tools.convertAudio": "Audio conversion",
+  "tools.convertAudioHint": "MP3, WAV, FLAC, AAC, OGG, M4A",
   "tools.convertTo": "Convert to {format}",
   "tools.drop": "Drop a photo here or click to choose a photo",
+  "tools.dropVideo": "Drop a video here or click to choose a video",
+  "tools.dropAudio": "Drop audio here or click to choose audio",
   "tools.convertSave": "Convert and save",
   "tools.converting": "Converting…",
   "tools.saved": "File saved.",
@@ -645,6 +693,21 @@ const en: Record<MessageKey, string> = {
   "tools.bmp": "BMP",
   "tools.tiff": "TIFF",
   "tools.ico": "ICO",
+  "tools.mp4": "MP4",
+  "tools.mov": "MOV",
+  "tools.webm": "WEBM",
+  "tools.mkv": "MKV",
+  "tools.avi": "AVI",
+  "tools.m4v": "M4V",
+  "tools.wmv": "WMV",
+  "tools.mpg": "MPG",
+  "tools.3gp": "3GP",
+  "tools.mp3": "MP3",
+  "tools.wav": "WAV",
+  "tools.flac": "FLAC",
+  "tools.aac": "AAC",
+  "tools.ogg": "OGG",
+  "tools.m4a": "M4A",
   "tools.pngHint": "Lossless, keeps transparency",
   "tools.jpgHint": "Regular photo",
   "tools.webpHint": "Smaller size",

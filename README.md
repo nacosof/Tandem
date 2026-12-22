@@ -27,7 +27,7 @@ Save materials from different sources, ask questions against your knowledge base
 - **Ask** — memory graph, search, and AI chat
 - **Memory** — folders with photos, music, files, and notes; each file is marked with a tag for the graph and easier search
 - **Timeline** — save history in time order
-- **Tools** — photo conversion to PNG, JPG, WEBP, and other formats
+- **Tools** — photo and video conversion to other formats; conversion to MP3, WAV, FLAC, AAC, OGG, M4A
 - **AI** — connect your own AI via API
 - **S3** — connect your own bucket for file storage
 
