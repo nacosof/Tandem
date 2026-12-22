@@ -27,6 +27,10 @@ jobs:
             platform: windows-latest
             rust_targets: ""
             args: --bundles nsis
+          - name: windows-x86
+            platform: windows-latest
+            rust_targets: i686-pc-windows-msvc
+            args: --target i686-pc-windows-msvc --bundles nsis
 
     runs-on: ${{ matrix.platform }}
 
@@ -61,12 +65,27 @@ jobs:
 
             - Mac с чипом Apple: `Tandem_*_aarch64.dmg`
             - Mac с процессором Intel: `Tandem_*_x64.dmg`
-            - Windows: `Tandem_*-setup.exe`
+            - Windows 64-bit: `Tandem_*_x64-setup.exe`
+            - Windows 32-bit: `Tandem_*_x86-setup.exe`
 
             На Mac открой `.dmg` и перетащи Tandem в Applications.
             На Windows запусти `-setup.exe`.
 
             Если macOS предупредит при первом запуске, открой Системные настройки → Конфиденциальность и безопасность → Всё равно открыть.
+
+            ---
+
+            Download the installer for your system.
+
+            - Mac with Apple silicon: `Tandem_*_aarch64.dmg`
+            - Mac with an Intel processor: `Tandem_*_x64.dmg`
+            - Windows 64-bit: `Tandem_*_x64-setup.exe`
+            - Windows 32-bit: `Tandem_*_x86-setup.exe`
+
+            On Mac, open the `.dmg` and drag Tandem into Applications.
+            On Windows, run the `-setup.exe` installer.
+
+            If macOS warns on first launch, open System Settings → Privacy & Security → Open Anyway.
           releaseDraft: false
           prerelease: false
           args: ${{ matrix.args }}

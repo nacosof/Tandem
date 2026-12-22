@@ -37,7 +37,8 @@
 
 - Mac с чипом Apple: файл `.dmg` с `aarch64` в имени
 - Mac с процессором Intel: файл `.dmg` с `x64` в имени
-- Windows: файл `-setup.exe`
+- Windows 64-bit: файл `-setup.exe` с `x64` в имени
+- Windows 32-bit: файл `-setup.exe` с `x86` в имени
 
 На Mac открой `.dmg` и перетащи Tandem в Applications. На Windows запусти установщик.
 

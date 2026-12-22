@@ -37,7 +37,8 @@ Ready installers are on the [GitHub releases](https://github.com/nacosof/Tandem/
 
 - Mac with Apple silicon: the `.dmg` file with `aarch64` in the name
 - Mac with an Intel processor: the `.dmg` file with `x64` in the name
-- Windows: the `-setup.exe` file
+- Windows 64-bit: the `-setup.exe` file with `x64` in the name
+- Windows 32-bit: the `-setup.exe` file with `x86` in the name
 
 On Mac, open the `.dmg` and drag Tandem into Applications. On Windows, run the installer.
 
