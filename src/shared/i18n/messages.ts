@@ -223,6 +223,19 @@ export type MessageKey =
   | "tools.convertAudio"
   | "tools.convertAudioHint"
   | "tools.dropAudio"
+  | "tools.convertDocs"
+  | "tools.convertDocsHint"
+  | "tools.dropDocs"
+  | "tools.dropPdf"
+  | "tools.dropDocx"
+  | "tools.docx"
+  | "tools.txt"
+  | "tools.pdf"
+  | "tools.pdfToDocx"
+  | "tools.pdfToJpg"
+  | "tools.pdfToPng"
+  | "tools.pdfToTxt"
+  | "tools.docxToPdf"
   | "tools.mp3"
   | "tools.wav"
   | "tools.flac"
@@ -237,7 +250,26 @@ export type MessageKey =
   | "tools.svgHint"
   | "tools.bmpHint"
   | "tools.tiffHint"
-  | "tools.icoHint";
+  | "tools.icoHint"
+  | "tools.qr"
+  | "tools.qrHint"
+  | "tools.qrText"
+  | "tools.password"
+  | "tools.passwordHint"
+  | "tools.uuid"
+  | "tools.uuidHint"
+  | "tools.generate"
+  | "tools.copy"
+  | "tools.copied"
+  | "tools.download"
+  | "tools.needText"
+  | "tools.needCharset"
+  | "tools.length"
+  | "tools.upper"
+  | "tools.lower"
+  | "tools.digits"
+  | "tools.symbols"
+  | "tools.count";
 
 const ru: Record<MessageKey, string> = {
   "nav.ask": "Спросить",
@@ -437,6 +469,16 @@ const ru: Record<MessageKey, string> = {
   "tools.convertVideoHint": "MP4, MOV, WEBM и другие форматы",
   "tools.convertAudio": "Конвертация аудио",
   "tools.convertAudioHint": "MP3, WAV, FLAC, AAC, OGG, M4A",
+  "tools.convertDocs": "Конвертация документов",
+  "tools.convertDocsHint": "PDF в DOCX, JPG, PNG, TXT; DOCX в PDF",
+  "tools.dropDocs": "Перетащи PDF или DOCX сюда или нажми для выбора документа",
+  "tools.dropPdf": "Перетащи PDF сюда или нажми для выбора PDF",
+  "tools.dropDocx": "Перетащи DOCX сюда или нажми для выбора DOCX",
+  "tools.pdfToDocx": "PDF → DOCX",
+  "tools.pdfToJpg": "PDF → JPG",
+  "tools.pdfToPng": "PDF → PNG",
+  "tools.pdfToTxt": "PDF → TXT",
+  "tools.docxToPdf": "DOCX → PDF",
   "tools.convertTo": "Конвертация в {format}",
   "tools.drop": "Перетащи фото сюда или нажми для выбора фото",
   "tools.dropVideo": "Перетащи видео сюда или нажми для выбора видео",
@@ -468,6 +510,9 @@ const ru: Record<MessageKey, string> = {
   "tools.aac": "AAC",
   "tools.ogg": "OGG",
   "tools.m4a": "M4A",
+  "tools.docx": "DOCX",
+  "tools.txt": "TXT",
+  "tools.pdf": "PDF",
   "tools.pngHint": "Без потерь, с прозрачностью",
   "tools.jpgHint": "Обычное фото",
   "tools.webpHint": "Меньший размер",
@@ -477,6 +522,25 @@ const ru: Record<MessageKey, string> = {
   "tools.bmpHint": "Без сжатия",
   "tools.tiffHint": "Печать и архив",
   "tools.icoHint": "Иконка до 256 px",
+  "tools.qr": "Генератор QR-кода",
+  "tools.qrHint": "Ссылка или текст в QR",
+  "tools.qrText": "Текст или ссылка",
+  "tools.password": "Генератор паролей",
+  "tools.passwordHint": "Случайный пароль нужной длины",
+  "tools.uuid": "Генератор UUID",
+  "tools.uuidHint": "Один или несколько UUID",
+  "tools.generate": "Сгенерировать",
+  "tools.copy": "Копировать",
+  "tools.copied": "Скопировано.",
+  "tools.download": "Скачать",
+  "tools.needText": "Введи текст или ссылку.",
+  "tools.needCharset": "Выбери хотя бы один набор символов.",
+  "tools.length": "Длина",
+  "tools.upper": "Заглавные",
+  "tools.lower": "Строчные",
+  "tools.digits": "Цифры",
+  "tools.symbols": "Символы",
+  "tools.count": "Количество",
 };
 
 const en: Record<MessageKey, string> = {
@@ -677,6 +741,16 @@ const en: Record<MessageKey, string> = {
   "tools.convertVideoHint": "MP4, MOV, WEBM, and other formats",
   "tools.convertAudio": "Audio conversion",
   "tools.convertAudioHint": "MP3, WAV, FLAC, AAC, OGG, M4A",
+  "tools.convertDocs": "Document conversion",
+  "tools.convertDocsHint": "PDF to DOCX, JPG, PNG, TXT; DOCX to PDF",
+  "tools.dropDocs": "Drop a PDF or DOCX here or click to choose a document",
+  "tools.dropPdf": "Drop a PDF here or click to choose a PDF",
+  "tools.dropDocx": "Drop a DOCX here or click to choose a DOCX",
+  "tools.pdfToDocx": "PDF → DOCX",
+  "tools.pdfToJpg": "PDF → JPG",
+  "tools.pdfToPng": "PDF → PNG",
+  "tools.pdfToTxt": "PDF → TXT",
+  "tools.docxToPdf": "DOCX → PDF",
   "tools.convertTo": "Convert to {format}",
   "tools.drop": "Drop a photo here or click to choose a photo",
   "tools.dropVideo": "Drop a video here or click to choose a video",
@@ -708,6 +782,9 @@ const en: Record<MessageKey, string> = {
   "tools.aac": "AAC",
   "tools.ogg": "OGG",
   "tools.m4a": "M4A",
+  "tools.docx": "DOCX",
+  "tools.txt": "TXT",
+  "tools.pdf": "PDF",
   "tools.pngHint": "Lossless, keeps transparency",
   "tools.jpgHint": "Regular photo",
   "tools.webpHint": "Smaller size",
@@ -717,6 +794,25 @@ const en: Record<MessageKey, string> = {
   "tools.bmpHint": "Uncompressed",
   "tools.tiffHint": "Print and archive",
   "tools.icoHint": "Icon up to 256 px",
+  "tools.qr": "QR code generator",
+  "tools.qrHint": "Turn a link or text into a QR code",
+  "tools.qrText": "Text or link",
+  "tools.password": "Password generator",
+  "tools.passwordHint": "Random password of the chosen length",
+  "tools.uuid": "UUID generator",
+  "tools.uuidHint": "One UUID or several",
+  "tools.generate": "Generate",
+  "tools.copy": "Copy",
+  "tools.copied": "Copied.",
+  "tools.download": "Download",
+  "tools.needText": "Enter text or a link.",
+  "tools.needCharset": "Choose at least one character set.",
+  "tools.length": "Length",
+  "tools.upper": "Uppercase",
+  "tools.lower": "Lowercase",
+  "tools.digits": "Digits",
+  "tools.symbols": "Symbols",
+  "tools.count": "Count",
 };
 
 const catalogs: Record<Locale, Record<MessageKey, string>> = { ru, en };

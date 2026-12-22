@@ -130,6 +130,64 @@
   transform: translate(-35%, -50%);
 }
 
+.tools-swatch.is-document .tools-swatch-drop {
+  display: grid;
+  align-content: center;
+  gap: 4px;
+  padding: 8px 12px;
+}
+
+.tools-swatch.is-document .tools-swatch-drop::before,
+.tools-swatch.is-document .tools-swatch-drop::after {
+  content: "";
+  height: 3px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 28%, transparent);
+}
+
+.tools-swatch.is-document .tools-swatch-drop::after {
+  width: 62%;
+}
+
+.tools-swatch.is-qr .tools-swatch-drop,
+.tools-swatch.is-password .tools-swatch-drop,
+.tools-swatch.is-uuid .tools-swatch-drop {
+  position: relative;
+}
+
+.tools-swatch.is-qr .tools-swatch-drop::after {
+  content: "";
+  position: absolute;
+  inset: 8px auto auto 10px;
+  width: 16px;
+  height: 16px;
+  border: 2px solid color-mix(in srgb, var(--ink) 42%, transparent);
+  box-shadow:
+    20px 0 0 -2px color-mix(in srgb, var(--surface) 80%, var(--bg)),
+    20px 0 0 0 color-mix(in srgb, var(--ink) 42%, transparent),
+    0 20px 0 -2px color-mix(in srgb, var(--surface) 80%, var(--bg)),
+    0 20px 0 0 color-mix(in srgb, var(--ink) 42%, transparent);
+}
+
+.tools-swatch.is-password .tools-swatch-drop::after,
+.tools-swatch.is-uuid .tools-swatch-drop::after {
+  content: "••••";
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: color-mix(in srgb, var(--ink) 48%, transparent);
+  font-size: 16px;
+  letter-spacing: 2px;
+}
+
+.tools-swatch.is-uuid .tools-swatch-drop::after {
+  content: "id";
+  letter-spacing: 0;
+  font-size: 13px;
+  font-weight: 650;
+}
+
 .tools-swatch-actions {
   justify-content: flex-end;
 }
@@ -161,6 +219,89 @@
 
 .tools-modal {
   width: min(520px, 100%);
+  max-height: calc(100vh - 48px);
+  overflow: auto;
+}
+
+.tools-field {
+  display: grid;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.tools-field input,
+.tools-field textarea {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--bg) 70%, var(--surface));
+  color: var(--ink);
+  padding: 9px 11px;
+  font: inherit;
+  font-size: 14px;
+  outline: none;
+}
+
+.tools-field textarea {
+  resize: vertical;
+  min-height: 72px;
+}
+
+.tools-field input[type="range"] {
+  padding: 0;
+  height: 32px;
+  border: 0;
+  background: transparent;
+}
+
+.tools-field input:focus,
+.tools-field textarea:focus {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+}
+
+.tools-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.tools-checks label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tools-output {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--bg) 70%, var(--surface));
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 220px;
+  overflow: auto;
+}
+
+.tools-preview {
+  display: grid;
+  place-items: center;
+  min-height: 160px;
+  border: 1px dashed var(--line);
+  border-radius: 14px;
+  padding: 12px;
+}
+
+.tools-preview img {
+  max-width: 100%;
+  max-height: 280px;
+  object-fit: contain;
 }
 
 .tools-formats {

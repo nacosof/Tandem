@@ -88,3 +88,30 @@ export function convertAudioPath(path: string, format: string) {
 export function saveConvertedAudio(path: string, name: string) {
   return invoke<string | null>("save_converted_audio", { path, name });
 }
+
+export type PickedDocument = {
+  path: string;
+  name: string;
+  kind: "pdf" | "docx";
+};
+
+export type ConvertedDocument = {
+  name: string;
+  path: string;
+};
+
+export function pickDocumentFile(kind?: "pdf" | "docx") {
+  return invoke<PickedDocument | null>("pick_document_file", { kind: kind ?? null });
+}
+
+export function previewDocumentPath(path: string) {
+  return invoke<PickedDocument>("preview_document_path", { path });
+}
+
+export function convertDocumentPath(path: string, format: string) {
+  return invoke<ConvertedDocument>("convert_document_path", { path, format });
+}
+
+export function saveConvertedDocument(path: string, name: string) {
+  return invoke<string | null>("save_converted_document", { path, name });
+}

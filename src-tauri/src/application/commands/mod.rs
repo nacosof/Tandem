@@ -3,6 +3,7 @@ mod attachments;
 mod capture;
 mod convert;
 mod convert_audio;
+mod convert_document;
 mod convert_video;
 mod chats;
 mod graph;
@@ -20,6 +21,9 @@ pub use convert::{
 };
 pub use convert_audio::{
     convert_audio_path, pick_audio_file, preview_audio_path, save_converted_audio,
+};
+pub use convert_document::{
+    convert_document_path, pick_document_file, preview_document_path, save_converted_document,
 };
 pub use convert_video::{
     convert_video_path, pick_video_file, preview_video_path, save_converted_video,
