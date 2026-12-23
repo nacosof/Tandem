@@ -67,6 +67,30 @@ export function itemHasTag(item: Pick<MemoryItem, "kind" | "tags">, tag: string)
   return needle.length > 0 && itemTags(item).includes(needle);
 }
 
+export function recentTags(
+  items: Array<Pick<MemoryItem, "kind" | "tags" | "createdAt">>,
+  limit = 5,
+): string[] {
+  const ordered = [...items].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const seen = new Set<string>();
+  const tags: string[] = [];
+  for (const item of ordered) {
+    for (const tag of itemTags(item)) {
+      if (seen.has(tag)) continue;
+      seen.add(tag);
+      tags.push(tag);
+      if (tags.length === limit) return tags;
+    }
+  }
+  return tags;
+}
+
+export function tagMatches(tag: string, query: string, t: (key: MessageKey) => string) {
+  const needle = query.trim().toLowerCase().replace(/^#+/, "");
+  if (!needle) return true;
+  return tag.includes(needle) || tagLabel(tag, t).toLowerCase().includes(needle);
+}
+
 export function collectTags(items: Array<Pick<MemoryItem, "kind" | "tags">>): string[] {
   const seen = new Set<string>();
   const tags: string[] = [];

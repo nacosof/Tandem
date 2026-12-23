@@ -74,6 +74,8 @@ export type MessageKey =
   | "ask.graphOverview"
   | "ask.graphNetwork"
   | "ask.graphTypes"
+  | "ask.tagSearch"
+  | "ask.tagEmpty"
   | "ask.graphAll"
   | "timeline.title"
   | "timeline.empty"
@@ -345,6 +347,8 @@ const ru: Record<MessageKey, string> = {
   "ask.graphOverview": "Обзор",
   "ask.graphNetwork": "Сеть",
   "ask.graphTypes": "Теги",
+  "ask.tagSearch": "Найти тег",
+  "ask.tagEmpty": "Ничего не нашлось",
   "ask.graphAll": "Все",
   "timeline.title": "Timeline",
   "timeline.empty": "Пока пусто. Добавь первую запись.",
@@ -617,6 +621,8 @@ const en: Record<MessageKey, string> = {
   "ask.graphOverview": "Overview",
   "ask.graphNetwork": "Network",
   "ask.graphTypes": "Tags",
+  "ask.tagSearch": "Find a tag",
+  "ask.tagEmpty": "Nothing found",
   "ask.graphAll": "All",
   "timeline.title": "Timeline",
   "timeline.empty": "Nothing yet. Add the first entry.",

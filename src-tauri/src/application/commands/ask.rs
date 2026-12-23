@@ -1,9 +1,10 @@
 use crate::domain::memory::{
-    AskResult, ChatAttachment, ChatImage, ChatMessage, ChatResult,
+    AskResult, ChatAttachment, ChatImage, ChatMessage, ChatResult, MemoryItem,
 };
 use crate::domain::provider::find_meta;
 use crate::infrastructure::{llm, sqlite, storage};
 use crate::state::AppState;
+use chrono::{DateTime, Datelike, Duration, Local, TimeZone};
 use tauri::State;
 
 #[tauri::command]
@@ -13,16 +14,27 @@ pub async fn ask_memory(state: State<'_, AppState>, query: String) -> Result<Ask
         return Err("Введите запрос к памяти.".into());
     }
 
+    let now = Local::now();
+    let timeline = timeline_range(&query, now);
     let (matched, catalog, provider) = {
         let conn = state.db.lock().map_err(|e| e.to_string())?;
-        let matched = sqlite::search_items(&conn, &query).map_err(|e| e.to_string())?;
         let catalog = sqlite::list_items(&conn, None).map_err(|e| e.to_string())?;
+        let matched = if let Some(range) = timeline.as_ref() {
+            timeline_matches(&catalog, range, &query)
+        } else {
+            sqlite::search_items(&conn, &query).map_err(|e| e.to_string())?
+        };
         let provider = active_provider(&conn)?;
         (matched, catalog, provider)
     };
 
     let fallback = if matched.is_empty() {
-        format!("Ничего не нашлось по «{query}».")
+        timeline
+            .as_ref()
+            .map(|range| range.empty_answer.clone())
+            .unwrap_or_else(|| format!("Ничего не нашлось по «{query}»."))
+    } else if timeline.is_some() {
+        format!("Сохранено записей: {}.", matched.len())
     } else {
         format!("Найдено записей: {}.", matched.len())
     };
@@ -35,7 +47,9 @@ pub async fn ask_memory(state: State<'_, AppState>, query: String) -> Result<Ask
         });
     };
 
-    let context_items = if catalog.len() <= 24 {
+    let context_items = if timeline.is_some() {
+        matched.iter().take(40).cloned().collect()
+    } else if catalog.len() <= 24 {
         catalog
     } else if matched.is_empty() {
         catalog.into_iter().take(24).collect()
@@ -43,37 +57,21 @@ pub async fn ask_memory(state: State<'_, AppState>, query: String) -> Result<Ask
         matched.clone()
     };
 
-    let context = if context_items.is_empty() {
-        "В памяти пока нет записей.".to_string()
-    } else {
-        context_items
-            .iter()
-            .map(|item| {
-                let body: String = plain_memory_body(&item.body).chars().take(500).collect();
-                format!(
-                    "- id={} | {} | теги: {} | {}",
-                    item.id,
-                    item.title,
-                    if item.tags.trim().is_empty() {
-                        "нет"
-                    } else {
-                        item.tags.as_str()
-                    },
-                    body
-                )
-            })
-            .collect::<Vec<_>>()
-            .join("\n")
-    };
+    let context = memory_context(&context_items, 500);
+    let today = now.format("%d.%m.%Y %H:%M").to_string();
 
     let messages = vec![
         ChatMessage {
             role: "system".into(),
-            content: "Ты помогаешь искать по личной памяти. Ответь на запрос пользователя по записям ниже.\n\
-                      Если подходящих записей нет, скажи об этом прямо и ничего не выдумывай.\n\
-                      Отвечай на языке пользователя.\n\
-                      Последней строкой напиши IDS: и через запятую id подходящих записей, либо IDS: none."
-                .into(),
+            content: format!(
+                "Ты помогаешь искать по личной памяти и Timeline. Сейчас {today}.\n\
+                 У каждой записи указано время сохранения.\n\
+                 Если пользователь спрашивает, что сохранено сегодня, вчера, позавчера или в другой день, отвечай по этому времени.\n\
+                 Ответь на запрос пользователя по записям ниже.\n\
+                 Если подходящих записей нет, скажи об этом прямо и ничего не выдумывай.\n\
+                 Отвечай на языке пользователя.\n\
+                 Последней строкой напиши IDS: и через запятую id подходящих записей, либо IDS: none."
+            ),
             images: Vec::new(),
         },
         ChatMessage {
@@ -86,7 +84,7 @@ pub async fn ask_memory(state: State<'_, AppState>, query: String) -> Result<Ask
     let raw = llm::chat_completion(&meta, &config, &messages).await?;
     let (answer, ids) = split_search_answer(&raw);
     let items = if ids.is_empty() {
-        matched
+        matched.clone()
     } else {
         let mut picked = Vec::new();
         for id in ids {
@@ -95,15 +93,27 @@ pub async fn ask_memory(state: State<'_, AppState>, query: String) -> Result<Ask
             }
         }
         if picked.is_empty() {
-            matched
+            matched.clone()
         } else {
             picked
         }
     };
 
+    let answer = if answer.is_empty() || (timeline.is_some() && !matched.is_empty() && looks_unaware(&answer)) {
+        if let Some(range) = timeline.as_ref() {
+            timeline_listing(range, &matched, &query)
+        } else if answer.is_empty() {
+            fallback
+        } else {
+            answer
+        }
+    } else {
+        answer
+    };
+
     Ok(AskResult {
         query,
-        answer: if answer.is_empty() { fallback } else { answer },
+        answer,
         items,
     })
 }
@@ -256,10 +266,14 @@ pub async fn chat_memory(
         } else {
             message.clone()
         };
-        let mut items = sqlite::search_items(&conn, &search_seed).map_err(|e| e.to_string())?;
-        if items.len() < 4 {
-            let recent = sqlite::list_items(&conn, None).map_err(|e| e.to_string())?;
-            for item in recent.into_iter().take(8) {
+        let catalog = sqlite::list_items(&conn, None).map_err(|e| e.to_string())?;
+        let mut items = if let Some(range) = timeline_range(&search_seed, Local::now()) {
+            timeline_matches(&catalog, &range, &search_seed)
+        } else {
+            sqlite::search_items(&conn, &search_seed).map_err(|e| e.to_string())?
+        };
+        if timeline_range(&search_seed, Local::now()).is_none() && items.len() < 4 {
+            for item in catalog.into_iter().take(8) {
                 if !items.iter().any(|existing| existing.id == item.id) {
                     items.push(item);
                 }
@@ -268,8 +282,13 @@ pub async fn chat_memory(
                 }
             }
         }
-        if items.len() > 8 {
-            items.truncate(8);
+        let item_limit = if timeline_range(&search_seed, Local::now()).is_some() {
+            40
+        } else {
+            8
+        };
+        if items.len() > item_limit {
+            items.truncate(item_limit);
         }
 
         (meta, config, items, history, count_before, chat.title)
@@ -282,30 +301,20 @@ pub async fn chat_memory(
     }
 
     let context = if items.is_empty() {
-        "В памяти пользователя пока нет записей.".to_string()
+        if timeline_range(&message, Local::now()).is_some() {
+            "За этот период в Timeline записей нет.".to_string()
+        } else {
+            "В памяти пользователя пока нет записей.".to_string()
+        }
     } else {
-        items
-            .iter()
-            .map(|item| {
-                let body: String = item.body.chars().take(600).collect();
-                format!(
-                    "- [{}] {} ({})\n  {}",
-                    if item.tags.trim().is_empty() {
-                        item.kind.as_str()
-                    } else {
-                        item.tags.as_str()
-                    },
-                    item.title,
-                    item.created_at,
-                    body
-                )
-            })
-            .collect::<Vec<_>>()
-            .join("\n")
+        memory_context(&items, 600)
     };
+    let today = Local::now().format("%d.%m.%Y %H:%M").to_string();
 
     let system = format!(
-        "Ты личный ассистент. У тебя есть доступ к локальной памяти пользователя.\n\
+        "Ты личный ассистент. У тебя есть доступ к локальной памяти пользователя и Timeline.\n\
+         Сейчас {today}. У каждой записи указано время сохранения.\n\
+         Если пользователь спрашивает, что сохранено сегодня, вчера, позавчера или в другой день, отвечай по этому времени.\n\
          Используй записи только если они реально помогают ответить на текущий вопрос.\n\
          Не предлагай случайные темы из памяти и не упоминай название приложения.\n\
          Если в памяти нет нужного — скажи об этом прямо.\n\
@@ -333,6 +342,15 @@ pub async fn chat_memory(
             let _ = rollback_last_user(&conn, &chat_id);
             return Err(err);
         }
+    };
+    let answer = if let Some(range) = timeline_range(&message, Local::now()) {
+        if items.is_empty() || looks_unaware(&answer) {
+            timeline_listing(&range, &items, &message)
+        } else {
+            answer
+        }
+    } else {
+        answer
     };
 
     {
@@ -502,6 +520,224 @@ async fn suggest_chat_title(
     }
 }
 
+struct TimelineRange {
+    start: DateTime<Local>,
+    end: DateTime<Local>,
+    title_ru: String,
+    title_en: String,
+    empty_answer: String,
+}
+
+fn memory_context(items: &[MemoryItem], body_limit: usize) -> String {
+    if items.is_empty() {
+        return "В памяти пока нет записей.".to_string();
+    }
+    items
+        .iter()
+        .map(|item| {
+            let body: String = plain_memory_body(&item.body).chars().take(body_limit).collect();
+            format!(
+                "- id={} | сохранено {} | {} | теги: {} | {}",
+                item.id,
+                saved_label(item),
+                item.title,
+                if item.tags.trim().is_empty() {
+                    "нет"
+                } else {
+                    item.tags.as_str()
+                },
+                body
+            )
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+fn timeline_range(query: &str, now: DateTime<Local>) -> Option<TimelineRange> {
+    let q = normalize_query(query);
+    if q.contains("позавчера") || q.contains("day before yesterday") {
+        return Some(with_empty_answer(
+            day_range(now, 2, "Позавчера", "The day before yesterday"),
+            query,
+        ));
+    }
+    if q.contains("вчера") || contains_word(&q, "yesterday") {
+        return Some(with_empty_answer(day_range(now, 1, "Вчера", "Yesterday"), query));
+    }
+    if q.contains("сегодня") || contains_word(&q, "today") {
+        return Some(with_empty_answer(day_range(now, 0, "Сегодня", "Today"), query));
+    }
+    if let Some(days) = days_ago(&q) {
+        let title_ru = format!("{days} дн. назад");
+        let title_en = format!("{days} days ago");
+        return Some(with_empty_answer(
+            day_range(now, days, &title_ru, &title_en),
+            query,
+        ));
+    }
+    if q.contains("на этой неделе") || q.contains("this week") {
+        let start_day = now.date_naive() - Duration::days(now.weekday().num_days_from_monday() as i64);
+        let start = local_midnight(start_day);
+        return Some(TimelineRange {
+            start,
+            end: now + Duration::seconds(1),
+            title_ru: "На этой неделе".into(),
+            title_en: "This week".into(),
+            empty_answer: empty_period_answer(query, "На этой неделе", "This week"),
+        });
+    }
+    None
+}
+
+fn with_empty_answer(mut range: TimelineRange, query: &str) -> TimelineRange {
+    range.empty_answer = empty_period_answer(query, &range.title_ru, &range.title_en);
+    range
+}
+
+fn day_range(now: DateTime<Local>, days_ago: i64, title_ru: &str, title_en: &str) -> TimelineRange {
+    let day = now.date_naive() - Duration::days(days_ago);
+    let start = local_midnight(day);
+    TimelineRange {
+        start,
+        end: start + Duration::days(1),
+        title_ru: title_ru.to_string(),
+        title_en: title_en.to_string(),
+        empty_answer: String::new(),
+    }
+}
+
+fn timeline_matches(catalog: &[MemoryItem], range: &TimelineRange, query: &str) -> Vec<MemoryItem> {
+    let tokens = leftover_tokens(query);
+    catalog
+        .iter()
+        .filter(|item| item_in_range(item, range))
+        .filter(|item| tokens.is_empty() || item_matches_tokens(item, &tokens))
+        .cloned()
+        .collect()
+}
+
+fn leftover_tokens(query: &str) -> Vec<String> {
+    const STOP: &[&str] = &[
+        "что", "я", "мне", "мой", "моя", "мои", "мы", "сохранил", "сохранила", "сохранено",
+        "сохранял", "сохраняла", "сохранялось", "было", "есть", "покажи", "найди", "список",
+        "сегодня", "вчера", "позавчера", "назад", "день", "дня", "дней", "неделе", "этой", "на",
+        "типа", "типо", "what", "did", "i", "my", "the", "a", "saved", "save", "show", "list",
+        "find", "please", "today", "yesterday", "day", "days", "ago", "before", "this", "week",
+        "me", "have", "has",
+    ];
+    normalize_query(query)
+        .split(|ch: char| !ch.is_alphanumeric())
+        .map(str::trim)
+        .filter(|part| part.chars().count() >= 2)
+        .filter(|part| !STOP.contains(part))
+        .filter(|part| part.parse::<i64>().is_err())
+        .map(str::to_string)
+        .collect()
+}
+
+fn item_matches_tokens(item: &MemoryItem, tokens: &[String]) -> bool {
+    let hay = format!(
+        "{} {} {}",
+        item.title,
+        plain_memory_body(&item.body),
+        item.tags
+    )
+    .to_lowercase();
+    tokens.iter().any(|token| hay.contains(token))
+}
+
+fn item_in_range(item: &MemoryItem, range: &TimelineRange) -> bool {
+    saved_at(item).is_some_and(|time| time >= range.start && time < range.end)
+}
+
+fn saved_at(item: &MemoryItem) -> Option<DateTime<Local>> {
+    DateTime::parse_from_rfc3339(&item.created_at)
+        .ok()
+        .map(|time| time.with_timezone(&Local))
+}
+
+fn saved_label(item: &MemoryItem) -> String {
+    saved_at(item)
+        .map(|time| time.format("%d.%m.%Y %H:%M").to_string())
+        .unwrap_or_else(|| item.created_at.clone())
+}
+
+fn timeline_listing(range: &TimelineRange, items: &[MemoryItem], query: &str) -> String {
+    let english = !query.chars().any(|ch| ('\u{0400}'..='\u{04FF}').contains(&ch));
+    if items.is_empty() {
+        return empty_period_answer(query, &range.title_ru, &range.title_en);
+    }
+    let title = if english { &range.title_en } else { &range.title_ru };
+    let mut lines = vec![if english {
+        format!("{title} saved:")
+    } else {
+        format!("{title} сохранено:")
+    }];
+    for item in items.iter().take(40) {
+        lines.push(format!("- {} ({})", item.title, saved_label(item)));
+    }
+    lines.join("\n")
+}
+
+fn empty_period_answer(query: &str, title_ru: &str, title_en: &str) -> String {
+    if query.chars().any(|ch| ('\u{0400}'..='\u{04FF}').contains(&ch)) {
+        format!("{title_ru} ничего не сохранялось.")
+    } else {
+        format!("Nothing was saved {title_en}.")
+    }
+}
+
+fn looks_unaware(answer: &str) -> bool {
+    let text = normalize_query(answer);
+    [
+        "не знаю",
+        "нет доступа",
+        "не могу сказать",
+        "не вижу",
+        "don't know",
+        "do not know",
+        "no access",
+        "cannot tell",
+        "can't tell",
+    ]
+    .iter()
+    .any(|marker| text.contains(marker))
+}
+
+fn days_ago(query: &str) -> Option<i64> {
+    let parts: Vec<&str> = query.split_whitespace().collect();
+    for window in parts.windows(3) {
+        let Ok(days) = window[0].parse::<i64>() else {
+            continue;
+        };
+        let unit = window[1];
+        let ago = window[2].trim_matches(|ch: char| !ch.is_alphanumeric());
+        let unit_ok = unit.starts_with("дн") || unit.starts_with("ден") || unit == "day" || unit == "days";
+        if days > 0 && unit_ok && (ago == "назад" || ago == "ago") {
+            return Some(days);
+        }
+    }
+    None
+}
+
+fn local_midnight(day: chrono::NaiveDate) -> DateTime<Local> {
+    let naive = day.and_hms_opt(0, 0, 0).expect("midnight");
+    Local
+        .from_local_datetime(&naive)
+        .earliest()
+        .unwrap_or_else(|| Local.from_utc_datetime(&naive))
+}
+
+fn normalize_query(query: &str) -> String {
+    query.to_lowercase().replace('ё', "е")
+}
+
+fn contains_word(query: &str, word: &str) -> bool {
+    query
+        .split(|ch: char| !ch.is_alphanumeric())
+        .any(|part| part == word)
+}
+
 fn rollback_last_user(conn: &rusqlite::Connection, chat_id: &str) -> Result<(), rusqlite::Error> {
     conn.execute(
         "DELETE FROM chat_messages
@@ -514,4 +750,49 @@ fn rollback_last_user(conn: &rusqlite::Connection, chat_id: &str) -> Result<(), 
         rusqlite::params![chat_id],
     )?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use chrono::TimeZone;
+
+    fn item(id: &str, title: &str, created_at: DateTime<Local>) -> MemoryItem {
+        MemoryItem {
+            id: id.into(),
+            kind: "note".into(),
+            title: title.into(),
+            body: title.into(),
+            created_at: created_at.to_rfc3339(),
+            related: String::new(),
+            tags: String::new(),
+        }
+    }
+
+    #[test]
+    fn yesterday_and_day_before_are_separate_ranges() {
+        let now = Local.with_ymd_and_hms(2026, 12, 23, 21, 0, 0).unwrap();
+        let yesterday = timeline_range("что я вчера сохранил", now).unwrap();
+        let before = timeline_range("а позавчера?", now).unwrap();
+        assert_eq!(yesterday.start.date_naive().to_string(), "2026-12-22");
+        assert_eq!(before.start.date_naive().to_string(), "2026-12-21");
+
+        let catalog = vec![
+            item("today", "Сегодняшнее", now),
+            item(
+                "yday",
+                "Вчерашнее",
+                Local.with_ymd_and_hms(2026, 12, 22, 18, 10, 0).unwrap(),
+            ),
+            item(
+                "before",
+                "Позавчерашнее",
+                Local.with_ymd_and_hms(2026, 12, 21, 9, 0, 0).unwrap(),
+            ),
+        ];
+        let saved_yesterday = timeline_matches(&catalog, &yesterday, "что я вчера сохранил");
+        let saved_before = timeline_matches(&catalog, &before, "что я позавчера сохранил");
+        assert_eq!(saved_yesterday.iter().map(|item| item.id.as_str()).collect::<Vec<_>>(), ["yday"]);
+        assert_eq!(saved_before.iter().map(|item| item.id.as_str()).collect::<Vec<_>>(), ["before"]);
+    }
 }

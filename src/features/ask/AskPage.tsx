@@ -20,7 +20,7 @@ import {
 import { GRAPH_ALL_LIMIT } from "../../shared/api/graph";
 import type { AskResult, ChatMessage, ChatSession, MemoryItem } from "../../shared/api/types";
 import { useT } from "../../shared/i18n/useT";
-import { collectTags, tagLabel, tagMark, tagsText } from "../../shared/memoryTags";
+import { collectTags, recentTags, tagLabel, tagMark, tagMatches, tagsText } from "../../shared/memoryTags";
 import { IconDelete } from "../../shared/ui/IconDelete";
 import { IconArrowUp, IconChevron, IconPaperclip, IconPlus } from "../../shared/ui/icons";
 import { useCaptureModal } from "../capture/CaptureModalContext";
@@ -51,6 +51,30 @@ type Mode = "search" | "chat";
 type MenuId = "model" | "mode" | "chats" | "graph" | "graphKinds" | null;
 
 const ACTIVE_CHAT_KEY = "mmc.activeChatId";
+const SEARCH_RESULT_KEY = "mmc.askSearchResult";
+
+function readSavedSearch(): AskResult | null {
+  try {
+    const raw = sessionStorage.getItem(SEARCH_RESULT_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as AskResult;
+    if (!parsed || typeof parsed.answer !== "string" || !Array.isArray(parsed.items)) return null;
+    const items = parsed.items.filter(
+      (item) =>
+        item &&
+        typeof item.id === "string" &&
+        typeof item.title === "string" &&
+        typeof item.tags === "string" &&
+        typeof item.body === "string" &&
+        typeof item.kind === "string" &&
+        typeof item.createdAt === "string" &&
+        typeof item.related === "string",
+    );
+    return { query: typeof parsed.query === "string" ? parsed.query : "", answer: parsed.answer, items };
+  } catch {
+    return null;
+  }
+}
 
 export function AskPage() {
   const t = useT();
@@ -65,17 +89,19 @@ export function AskPage() {
   const [searchLoading, setSearchLoading] = useState(false);
   const [pendingChatIds, setPendingChatIds] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const [result, setResult] = useState<AskResult | null>(null);
+  const [result, setResult] = useState<AskResult | null>(() => readSavedSearch());
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [attachments, setAttachments] = useState<PendingAttachment[]>([]);
   const [dragOver, setDragOver] = useState(false);
   const [openMenu, setOpenMenu] = useState<MenuId>(null);
+  const [tagQuery, setTagQuery] = useState("");
   const [leavingChatId, setLeavingChatId] = useState<string | null>(null);
   const [graphSettings, setGraphSettings] = useState<GraphSettings>(() => loadGraphSettings());
   const [graphItems, setGraphItems] = useState<MemoryItem[]>([]);
   const toolbarRef = useRef<HTMLDivElement>(null);
   const chatRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const tagSearchRef = useRef<HTMLInputElement>(null);
   const dragDepth = useRef(0);
   const attachmentsRef = useRef(attachments);
   const modeRef = useRef(mode);
@@ -108,6 +134,12 @@ export function AskPage() {
     return tags.length > 0 ? tags : ALL_KINDS;
   }, [graphItems]);
   const graphShowsAll = showsAllTags(graphSettings.kinds);
+  const selectedGraphTags = graphShowsAll ? [] : graphSettings.kinds.filter((tag) => graphTags.includes(tag));
+  const recentGraphTags = recentTags(graphItems, 5);
+  const defaultGraphTags = recentGraphTags.length > 0 ? recentGraphTags : graphTags.slice(0, 5);
+  const visibleGraphTags = tagQuery.trim()
+    ? graphTags.filter((tag) => tagMatches(tag, tagQuery, t)).slice(0, 50)
+    : [...defaultGraphTags, ...selectedGraphTags.filter((tag) => !defaultGraphTags.includes(tag))];
   const graphLabel =
     graphSettings.mode === "overview"
       ? t("ask.graphOverview")
@@ -181,6 +213,19 @@ export function AskPage() {
   useEffect(() => {
     reloadProviders().catch(() => setProviders([]));
   }, [settingsOpen]);
+
+  useEffect(() => {
+    if (openMenu !== "graphKinds") {
+      setTagQuery("");
+      return;
+    }
+    tagSearchRef.current?.focus();
+  }, [openMenu]);
+
+  useEffect(() => {
+    if (result) sessionStorage.setItem(SEARCH_RESULT_KEY, JSON.stringify(result));
+    else sessionStorage.removeItem(SEARCH_RESULT_KEY);
+  }, [result]);
 
   useEffect(() => {
     return () => revokeAll(attachmentsRef.current);
@@ -291,6 +336,26 @@ export function AskPage() {
     });
     return () => window.cancelAnimationFrame(id);
   }, [mode, activeChatId, messages, chatBusy]);
+
+  function toggleGraphTag(kind: string) {
+    const selected = graphShowsAll || graphSettings.kinds.includes(kind);
+    const current = graphShowsAll ? graphTags : graphSettings.kinds;
+    const nextKinds = selected ? current.filter((item) => item !== kind) : [...current, kind];
+    const kinds =
+      nextKinds.length === 0 ||
+      (nextKinds.length === graphTags.length && graphTags.every((tag) => nextKinds.includes(tag)))
+        ? []
+        : nextKinds;
+    const focusKind =
+      graphSettings.focusKind && (kinds.length === 0 || kinds.includes(graphSettings.focusKind))
+        ? graphSettings.focusKind
+        : null;
+    updateGraphSettings({
+      ...graphSettings,
+      kinds,
+      focusKind,
+    });
+  }
 
   function switchMode(next: Mode) {
     setOpenMenu(null);
@@ -895,43 +960,36 @@ export function AskPage() {
                     <IconChevron className="ask-pill-chevron" />
                   </button>
                   {mode === "search" && openMenu === "graphKinds" && (
-                    <div className="ask-menu" role="listbox" aria-label={t("ask.graphTypes")}>
-                      {graphTags.map((kind) => {
-                        const selected = graphShowsAll || graphSettings.kinds.includes(kind);
-                        return (
-                          <button
-                            key={kind}
-                            type="button"
-                            role="option"
-                            aria-selected={selected}
-                            className={`ask-menu-item${selected ? " is-selected" : ""}`}
-                            onClick={() => {
-                              const current = graphShowsAll ? graphTags : graphSettings.kinds;
-                              const nextKinds = selected
-                                ? current.filter((item) => item !== kind)
-                                : [...current, kind];
-                              const kinds =
-                                nextKinds.length === 0 ||
-                                (nextKinds.length === graphTags.length &&
-                                  graphTags.every((tag) => nextKinds.includes(tag)))
-                                  ? []
-                                  : nextKinds;
-                              const focusKind =
-                                graphSettings.focusKind &&
-                                (kinds.length === 0 || kinds.includes(graphSettings.focusKind))
-                                  ? graphSettings.focusKind
-                                  : null;
-                              updateGraphSettings({
-                                ...graphSettings,
-                                kinds,
-                                focusKind,
-                              });
-                            }}
-                          >
-                            {tagMark(kind, t)}
-                          </button>
-                        );
-                      })}
+                    <div className="ask-menu ask-menu-tags" aria-label={t("ask.graphTypes")}>
+                      <input
+                        ref={tagSearchRef}
+                        className="ask-tag-search"
+                        value={tagQuery}
+                        onChange={(event) => setTagQuery(event.target.value)}
+                        placeholder={t("ask.tagSearch")}
+                        aria-label={t("ask.tagSearch")}
+                        autoComplete="off"
+                      />
+                      <div className="ask-tag-list" role="listbox" aria-label={t("ask.graphTypes")}>
+                        {visibleGraphTags.map((kind) => {
+                          const selected = graphShowsAll || graphSettings.kinds.includes(kind);
+                          return (
+                            <button
+                              key={kind}
+                              type="button"
+                              role="option"
+                              aria-selected={selected}
+                              className={`ask-menu-item${selected ? " is-selected" : ""}`}
+                              onClick={() => toggleGraphTag(kind)}
+                            >
+                              {tagMark(kind, t)}
+                            </button>
+                          );
+                        })}
+                        {visibleGraphTags.length === 0 && (
+                          <p className="ask-tag-empty">{t("ask.tagEmpty")}</p>
+                        )}
+                      </div>
                     </div>
                   )}
                 </div>

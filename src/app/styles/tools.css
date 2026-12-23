@@ -158,15 +158,17 @@
 .tools-swatch.is-qr .tools-swatch-drop::after {
   content: "";
   position: absolute;
-  inset: 8px auto auto 10px;
-  width: 16px;
-  height: 16px;
+  left: 50%;
+  top: 50%;
+  width: 13px;
+  height: 13px;
   border: 2px solid color-mix(in srgb, var(--ink) 42%, transparent);
+  transform: translate(-14.5px, -14.5px);
   box-shadow:
-    20px 0 0 -2px color-mix(in srgb, var(--surface) 80%, var(--bg)),
-    20px 0 0 0 color-mix(in srgb, var(--ink) 42%, transparent),
-    0 20px 0 -2px color-mix(in srgb, var(--surface) 80%, var(--bg)),
-    0 20px 0 0 color-mix(in srgb, var(--ink) 42%, transparent);
+    16px 0 0 -2px color-mix(in srgb, var(--surface) 80%, var(--bg)),
+    16px 0 0 0 color-mix(in srgb, var(--ink) 42%, transparent),
+    0 16px 0 -2px color-mix(in srgb, var(--surface) 80%, var(--bg)),
+    0 16px 0 0 color-mix(in srgb, var(--ink) 42%, transparent);
 }
 
 .tools-swatch.is-password .tools-swatch-drop::after,

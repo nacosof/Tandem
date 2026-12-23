@@ -7,6 +7,7 @@
 .ask-canvas {
   position: relative;
   min-height: 0;
+  overflow: hidden;
 }
 
 .memory-graph {
@@ -156,14 +157,18 @@
 .ask-result {
   position: absolute;
   left: 50%;
-  top: 18%;
+  top: 10%;
   transform: translateX(-50%);
   width: min(780px, calc(100% - 40px));
+  max-height: calc(90% - 18px);
+  display: flex;
+  flex-direction: column;
   background: color-mix(in srgb, var(--surface) 92%, transparent);
   border: 1px solid var(--line);
   border-radius: 12px;
-  padding: 14px 40px 12px 14px;
+  padding: 14px 0 12px;
   z-index: 1;
+  overflow: hidden;
 }
 
 .ask-result-close {
@@ -176,6 +181,11 @@
   display: grid;
   gap: 10px;
   min-width: 0;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 40px 2px 14px;
 }
 
 .ask-result p {
@@ -801,6 +811,43 @@
   min-width: 260px;
   max-height: min(360px, 50vh);
   overflow: auto;
+}
+
+.ask-menu-tags {
+  width: 152px;
+  min-width: 152px;
+  max-width: 152px;
+  gap: 6px;
+}
+
+.ask-tag-search {
+  width: 100%;
+  border: 0;
+  border-radius: 8px;
+  padding: 8px 10px;
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  outline: none;
+}
+
+.ask-tag-search::placeholder {
+  color: var(--muted);
+}
+
+.ask-tag-list {
+  display: grid;
+  gap: 2px;
+  max-height: min(240px, 40vh);
+  overflow: auto;
+}
+
+.ask-tag-empty {
+  margin: 0;
+  padding: 8px 10px;
+  color: var(--muted);
+  font-size: 12px;
 }
 
 .ask-menu-add {
